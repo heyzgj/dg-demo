@@ -1,0 +1,147 @@
+.ins-instance-id {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.ins-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.ins-header-actions .pf-btn {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.ins-instance-id .pf-icon {
+  flex: none;
+}
+.ins-instance-id h1 + .pf-icon {
+  margin-left: 4px;
+}
+.ins-creator,
+.ins-lane,
+.ins-state-line,
+.ins-lane-line,
+.ins-query-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ins-state-line {
+  font-size: 13px;
+}
+.ins-meta,
+.ins-lane-line {
+  color: var(--pf-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.ins-meta {
+  column-gap: 0;
+}
+.ins-meta:empty {
+  display: none;
+}
+.ins-meta > * + *::before {
+  display: inline-block;
+  margin-inline: 7px;
+  content: '·';
+  color: var(--pf-muted);
+}
+.ins-meta .ins-source {
+  max-width: min(100%, 65ch);
+  display: inline-block;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-lane {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--pf-line);
+  color: var(--pf-muted);
+  max-width: 100%;
+  text-align: left;
+}
+.ins-lane code {
+  color: var(--pf-text);
+  font: 500 12px/1.55 var(--pf-mono);
+  overflow-wrap: anywhere;
+}
+.ins-lane svg {
+  flex: none;
+}
+.ins-lane:hover svg {
+  color: var(--pf-text);
+}
+.ins-lane-line {
+  display: flex;
+  gap: 7px;
+  margin-top: 12px;
+}
+.ins-lane-line + .ins-meta {
+  margin-top: 8px;
+}
+.ins-lane-line > span {
+  flex: none;
+}
+.pf-instance-detail .bd-section h2 {
+  margin-bottom: 9px;
+}
+.ins-resource-table td {
+  overflow-wrap: anywhere;
+}
+@container (min-width: 561px) {
+  .ins-resource-table th:nth-child(2) { width: 18%; }
+  .ins-resource-table th:nth-child(3) { width: 23%; }
+  .ins-resource-table th:last-child { width: 15%; }
+}
+.ins-warning {
+  color: var(--amber);
+}
+.ins-failure-text {
+  color: var(--red);
+}
+.ins-query-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.ins-detail-message {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+@container (max-width: 560px) {
+  .ins-meta .ins-source {
+    flex-basis: 100%;
+  }
+  .ins-meta .ins-source::before {
+    content: none;
+  }
+  .pf-instance-detail .ins-resource-table {
+    table-layout: fixed;
+    white-space: normal;
+  }
+  .pf-instance-detail .ins-resource-table :is(td, th) {
+    white-space: normal;
+    padding-inline: 5px;
+  }
+  .pf-instance-detail .ins-resource-table :is(td, th):first-child {
+    width: 38%;
+    padding-left: 0;
+  }
+  .pf-instance-detail .ins-resource-table :is(td, th):last-child {
+    padding-right: 0;
+  }
+  .pf-instance-detail .ins-resource-table .bd-link {
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    white-space: normal;
+  }
+}

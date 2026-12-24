@@ -1,0 +1,136 @@
+.pf-toolbar .pf-create-action {
+  margin-inline-start: auto;
+  gap: 5px;
+  padding-inline: 12px 14px;
+}
+.pf-dialog {
+  position: fixed;
+  --dialog-top: clamp(16px, 14dvh, 136px);
+  --dialog-inset: 24px;
+  --dialog-width: 680px;
+  inset: var(--dialog-top) 0 auto;
+  margin: 0 auto;
+  width: min(var(--dialog-width), calc(100% - 32px));
+  max-height: calc(100dvh - var(--dialog-top) - 24px);
+  padding: 0;
+  overflow: hidden;
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-dialog-radius);
+  box-shadow: 0 16px 55px rgb(0 0 0 / 16%);
+}
+.pf-dialog[data-wide] { --dialog-width: 832px; }
+.pf-dialog.pf-preheat {
+  --dialog-width: 400px;
+  inset: 0;
+  margin: auto;
+}
+.pf-preheat .pf-dialog-body {
+  padding-top: 10px;
+  font-size: var(--pf-body-size);
+  line-height: 1.65;
+  color: var(--pf-muted);
+}
+.pf-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pf-dialog::backdrop {
+  background: rgb(18 27 45 / 36%);
+}
+.pf-dialog-head, .pf-dialog-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: var(--dialog-inset);
+}
+.pf-dialog-head {
+  justify-content: space-between;
+  padding-top: var(--pf-section-gap);
+}
+.pf-dialog-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.pf-dialog-heading span {
+  color: var(--pf-muted);
+  font-size: var(--pf-caption-size);
+}
+.pf-dialog-head h2:focus { outline: none; }
+.pf-dialog-head h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  margin: 0;
+}
+.pf-dialog-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -5px;
+  color: var(--pf-muted);
+  border-radius: var(--pf-control-radius);
+}
+.pf-dialog-close:hover { background: var(--pf-quiet); }
+.pf-dialog-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pf-section-gap) var(--dialog-inset) 24px;
+}
+.pf-dialog-foot {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-bottom: 22px;
+}
+.pf-dialog-foot .pf-btn { min-width: 68px; }
+.pf-dialog-hint {
+  flex: 1 1 265px;
+  margin-inline-end: auto;
+  line-height: 18px;
+  color: var(--pf-muted);
+  font-size: var(--pf-caption-size);
+}
+
+.pf-dialog-body > :last-child { margin-bottom: 0; }
+.pf-dialog input::placeholder, .pf-dialog textarea::placeholder { color: var(--subtle); }
+.pf-dialog label { font-size: var(--pf-body-size); font-weight: 500; }
+.pf-dialog[data-variant="form"] .pf-text-btn { color: var(--pf-green); font-weight: 400; padding: 0; }
+.pf-dialog[data-variant="form"] .pf-text-btn:hover { text-decoration: underline; background: none; }
+.pf-dialog[data-variant="form"] :is(.psm-search-field:focus-within, input:not([type=checkbox], [role=combobox]):focus, select:focus, textarea:focus) {
+  border-color: var(--pf-green);
+  box-shadow: 0 0 0 2px var(--pf-wash);
+  outline: 0;
+}
+.pf-dialog [role=alert] { color: var(--red); font-size: var(--pf-caption-size); margin: 6px 0 0; }
+/* Keep growing forms anchored. File previews stay centered and only the source scrolls. */
+.pf-dialog[data-variant="reader"] {
+  inset: 0;
+  margin: auto;
+  max-height: min(78dvh, 720px);
+}
+.pf-dialog[data-variant="reader"] .pf-dialog-head {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--pf-line);
+}
+.pf-dialog[data-variant="reader"] .pf-dialog-body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+@media (max-height: 650px) {
+  .pf-dialog { --dialog-top: 16px; }
+}
+@media (max-width: 580px) {
+  .pf-dialog { --dialog-inset: 16px; }
+  .pf-dialog[data-variant="form"] .pf-dialog-foot { padding-top: 8px; }
+  .pf-dialog[data-variant="form"] .pf-dialog-body { padding-bottom: 12px; }
+  .pf-dialog-hint { flex-basis: 100%; }
+}

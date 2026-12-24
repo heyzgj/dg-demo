@@ -1,0 +1,19 @@
+metadata:
+  psm: flux.ai.preview
+
+component:
+  - type: rds
+    psm: demo.mysql.preview
+    data: ./data/rds.dat
+  - type: redis
+    psm: demo.redis.preview
+    data: ./data/redis.dat
+  - type: mongodb
+    psm: demo.mongo.preview
+  - type: bmq
+    psm: demo.bmq.preview
+  - type: rmq
+    psm: demo.rocketmq.preview
+
+traffic: ./traffic.json
+site: cn

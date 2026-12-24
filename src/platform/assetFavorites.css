@@ -1,0 +1,23 @@
+.pf-starred-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.pf-starred-name .pf-entity { min-width: 0; }
+.psm-title.pf-starred-name { flex-wrap: nowrap; gap: 8px; }
+.psm-title.pf-starred-name h1 { min-width: 0; }
+.pf-starred-name .pf-star {
+  flex: none;
+  color: var(--subtle);
+  border-radius: 4px;
+}
+.pf-starred-name .pf-star:is(:hover, :focus-visible) {
+  color: var(--bits-accent);
+  background: var(--bits-selected);
+}
+.pf-starred-name .pf-star[aria-pressed='true'] { color: var(--bits-accent); }
+
+.pf-table .pf-starred-name { gap: 6px; }
+.pf-table .pf-starred-name .pf-star { margin-left: -5px; }
+.pf-list .pf-with-stars th:first-child { padding-left: 47px; }

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "mockrule": {
+    "schema_version": 1,
+    "data": {
+      "http": {},
+      "rpc": {}
+    }
+  },
+  "tcc": {
+    "flux.ai.preview": {
+      "default": { "workspace": "demo-review" }
+    }
+  },
+  "middlewares": {
+    "passthrough_psms": []
+  }
+}

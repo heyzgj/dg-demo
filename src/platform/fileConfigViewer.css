@@ -1,0 +1,67 @@
+.pf-file-viewer {
+  --art-text: var(--pf-text);
+  --art-muted: var(--pf-muted);
+  --art-mono: var(--pf-mono);
+  display: grid;
+  grid-template-columns: minmax(150px, 24%) minmax(0, 1fr);
+  align-items: start;
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-panel-radius);
+  overflow: hidden;
+}
+.pf-file-viewer.single { grid-template-columns: minmax(0, 1fr); }
+.pf-file-list { padding: 6px; align-self: stretch; border-right: 1px solid var(--pf-line); max-height: 64vh; overflow: auto; }
+.pf-file-list button {
+  display: block; width: 100%; padding: 8px 9px; border-radius: 4px; text-align: left;
+  overflow-wrap: anywhere; font-size: 13px;
+}
+.pf-file-list button:hover { background: var(--pf-quiet); }
+.pf-file-list button[aria-current] { color: var(--pf-green); background: var(--pf-wash); font-weight: 550; }
+.pf-file-list button:focus-visible { outline-offset: -2px; }
+.pf-file-reader { position: relative; min-width: 0; }
+.pf-file-reader header { display: flex; align-items: center; justify-content: space-between; min-height: 40px; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--pf-line); background: var(--pf-quiet); }
+.pf-file-reader header code { overflow-wrap: anywhere; font: 12px/1.5 var(--pf-mono); }
+.pf-file-reader .pf-text-btn { flex: none; min-height: 26px; }
+.pf-file-reader .pf-file-agent { margin-left: auto; }
+.pf-source-scroll:focus-visible { outline: 2px solid var(--pf-green); outline-offset: -2px; }
+.pf-file-reader .pf-help { margin: 12px; }
+.pf-source-scroll { overflow: auto; max-height: 60vh; }
+.pf-file-reader .art-source { font-size: var(--pf-body-size); line-height: var(--pf-code-line); }
+.pf-file-reader .art-code-line { min-height: var(--pf-code-line); }
+.pf-file-reader .art-code-line > i { font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 680px) {
+  .pf-file-viewer { grid-template-columns: minmax(0, 1fr); }
+  .pf-file-list { max-height: 140px; border: 0; border-bottom: 1px solid var(--pf-line); }
+}
+
+/* Both single-file entry points share one frame, without a nested card. */
+.pf-file-preview :is(.pf-file-viewer, .pf-file-reader) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.pf-file-preview .pf-file-reader header {
+  flex: none;
+  padding-inline: var(--dialog-inset);
+}
+.pf-file-preview .pf-source-scroll {
+  max-height: none;
+  overscroll-behavior: contain;
+}
+.pf-file-preview .art-code-line > i {
+  min-width: 52px;
+  padding-right: 16px;
+}
+
+@media (max-width: 680px) {
+  .pf-file-preview .art-source { width: 100%; }
+  .pf-file-preview .art-code-line > i { min-width: 40px; padding-right: 10px; }
+  .pf-file-preview .art-code-line > span {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}

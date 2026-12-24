@@ -1,0 +1,92 @@
+{
+  "psm": "flux.ai.preview",
+  "version": "v1.0.1",
+  "resources": [
+    {
+      "type": "TCE",
+      "psm": "flux.ai.preview",
+      "package_version": "1.0.1.12",
+      "database": "demo.mysql.preview"
+    },
+    {
+      "type": "MySQL",
+      "resource": "demo.mysql.preview",
+      "database": "preview",
+      "tables": ["workspaces", "revisions"]
+    },
+    {
+      "type": "Redis",
+      "resource": "demo.redis.preview",
+      "key_prefix": "preview:"
+    },
+    {
+      "type": "MongoDB",
+      "resource": "demo.mongo.preview",
+      "database": "preview"
+    },
+    {
+      "type": "BMQ",
+      "resource": "demo.bmq.preview",
+      "topic": "preview-events"
+    },
+    {
+      "type": "RocketMQ",
+      "resource": "demo.rocketmq.preview",
+      "topic": "preview-revisions"
+    }
+  ],
+  "data": [
+    {
+      "file": "payloads/data/preview/workspace.json",
+      "table": "workspaces",
+      "rows": [{ "id": "demo-preview", "name": "Preview workspace" }]
+    },
+    {
+      "file": "payloads/data/preview/revision.json",
+      "table": "revisions",
+      "rows": [{ "id": 1, "workspace_id": "demo-preview" }]
+    },
+    {
+      "file": "payloads/data/preview/workspace-cache.json",
+      "resource": "demo.redis.preview",
+      "key": "preview:workspace",
+      "value": "demo-preview"
+    },
+    { "file": "payloads/data/preview/archived-workspace.json" }
+  ],
+  "mocks": [
+    {
+      "file": "payloads/mock/preview/profile.http.json",
+      "method": "GET",
+      "path": "/profiles/demo",
+      "response": { "status": 200, "body": { "id": "demo" } }
+    },
+    {
+      "file": "payloads/mock/preview/profile.rpc.json",
+      "service": "demo.profile",
+      "method": "GetProfile",
+      "response": { "id": "demo" }
+    }
+  ],
+  "traffic": [
+    {
+      "file": "payloads/traffic/preview/workspace-route.json",
+      "method": "GET",
+      "path": "/preview/workspaces",
+      "target": "flux.ai.preview"
+    },
+    {
+      "file": "payloads/traffic/preview/revision-route.json",
+      "method": "GET",
+      "path": "/preview/revisions",
+      "target": "flux.ai.preview"
+    },
+    {
+      "file": "payloads/traffic/preview/preview.tcc.json",
+      "namespace": "flux.ai.preview",
+      "key": "workspace",
+      "value": "demo-preview"
+    },
+    { "file": "payloads/traffic/preview/archived-route.json" }
+  ]
+}

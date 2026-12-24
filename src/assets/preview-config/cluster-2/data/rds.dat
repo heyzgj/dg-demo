@@ -1,0 +1,2 @@
+INSERT INTO workspaces (id, name)
+VALUES ('demo-review', 'Review workspace');

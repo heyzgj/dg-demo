@@ -1,0 +1,42 @@
+.pf-select.af {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pf-select.af .af-trigger { gap: 7px; }
+.pf-select.af .af-trigger[data-active=true] {
+  color: var(--bits-accent);
+  border-color: color-mix(in srgb, var(--bits-accent) 55%, var(--pf-line));
+}
+.pf-toolbar .af .af-trigger[aria-expanded=true] {
+  border-color: var(--bits-accent);
+  outline-offset: -1px;
+}
+.pf-select.af .af-trigger[data-active=true] svg { color: inherit; }
+.af .af-menu {
+  display: flex;
+  padding: 6px 0;
+  min-width: 0;
+  max-height: min(244px, 70vh);
+  overflow-y: auto;
+}
+.af .af-menu.is-above { top: auto; bottom: calc(100% + 5px); }
+.af-menu [role=group] {
+  flex: none;
+  width: min(136px, calc(50vw - 16px));
+  padding-inline: 6px;
+}
+.af-menu [role=group] + [role=group] { border-left: 1px solid var(--pf-line); }
+.af .af-label {
+  display: block;
+  color: var(--subtle);
+  font: 500 12px/20px var(--sans);
+  padding: 3px 10px 5px;
+}
+.af .af-menu button {
+  height: 32px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.af .af-menu button:focus-visible { outline-offset: -2px; }
+.af .af-menu button + button { margin-top: 2px; }

@@ -1,0 +1,85 @@
+.intake-tree {
+  min-width: 0;
+}
+.intake-tree-services {
+  margin-top: 12px;
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-panel-radius);
+  overflow-y: auto;
+  max-height: min(42dvh, 366px);
+  scroll-padding-top: 36px;
+}
+.intake-tree-services-head,
+.intake-tree-service {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+}
+.intake-tree-services-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 34px;
+  background: var(--pf-quiet);
+  color: var(--pf-muted);
+  font-size: var(--pf-caption-size);
+}
+.intake-tree-services-head > span {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.intake-tree-service {
+  min-height: var(--pf-selection-row);
+  border-top: 1px solid var(--pf-line);
+}
+.intake-tree-services label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  cursor: pointer;
+}
+.intake-tree-services label:has(input:disabled) {
+  cursor: default;
+}
+.intake-tree-services input[type='checkbox'] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--pf-green);
+}
+.intake-tree-service code {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.intake-tree-service label { font-weight: 400; }
+.intake-tree-state {
+  font-size: var(--pf-caption-size);
+  color: var(--pf-muted);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.intake-tree-empty {
+  margin: 0;
+  padding: 15px 10px;
+  color: var(--pf-muted);
+  text-align: center;
+  font-size: var(--pf-caption-size);
+}
+@media (max-width: 620px) {
+  .intake-tree-service {
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .intake-tree-state {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 3px;
+  }
+}
+.tc-services:has(.tc-rows) .intake-tree-services { max-height: clamp(150px, 22dvh, 232px); }

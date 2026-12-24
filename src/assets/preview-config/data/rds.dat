@@ -1,0 +1,5 @@
+INSERT INTO workspaces (id, name)
+VALUES ('demo-preview', 'Preview workspace');
+
+INSERT INTO revisions (id, workspace_id)
+VALUES (1, 'demo-preview');

@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "mockrule": {
+    "schema_version": 1,
+    "data": {
+      "http": {
+        "profiles.example.com": {
+          "rules": [
+            {
+              "rule_id": "get-demo-profile",
+              "action": "mock",
+              "http_method": "GET",
+              "path": "/profiles/demo",
+              "status_code": 200,
+              "mock_data": "{\"id\":\"demo\"}"
+            }
+          ],
+          "fallback": { "action": "reject" }
+        }
+      },
+      "rpc": {
+        "demo.profile": {
+          "protocols": {
+            "thrift": {
+              "rules": [
+                {
+                  "rule_id": "get-profile",
+                  "action": "mock",
+                  "service": "ProfileService",
+                  "method": "GetProfile",
+                  "mock_data": "{\"id\":\"demo\"}"
+                }
+              ],
+              "fallback": { "action": "reject" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tcc": {
+    "flux.ai.preview": {
+      "default": { "workspace": "demo-preview" }
+    }
+  },
+  "middlewares": { "passthrough_psms": [] },
+  "ingress_routes": {
+    "rules": [
+      {
+        "domain": "preview.example.com",
+        "psm": "flux.ai.preview",
+        "path": "/preview/workspaces",
+        "match_type": "prefix"
+      },
+      {
+        "domain": "preview.example.com",
+        "psm": "flux.ai.preview",
+        "path": "/preview/revisions",
+        "match_type": "prefix"
+      }
+    ]
+  },
+  "rpc_idls": {}
+}

@@ -1,0 +1,148 @@
+.psm-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--pf-field-gap);
+}
+.psm-field-head {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.psm-field-head label { margin-right: auto; }
+.psm-field-head [role="status"] { color: var(--pf-muted); font-size: var(--pf-caption-size); }
+.psm-field .pf-textarea {
+  min-height: min(calc(var(--pf-code-line) * 6 + 18px), 24dvh);
+  height: auto;
+  field-sizing: content;
+  max-height: min(calc(var(--pf-code-line) * 12 + 18px), 40dvh);
+  font-size: var(--pf-body-size) !important;
+  line-height: var(--pf-code-line);
+  border-radius: var(--pf-control-radius);
+}
+.psm-field .pf-textarea[aria-invalid="true"] { min-height: 102px; height: 102px; }
+.psm-field .pf-textarea::placeholder { font-family: var(--sans); }
+.psm-search { min-width: 0; }
+.psm-search .psm-lookup { position: relative; }
+.psm-search .psm-search-field .psm-add-matches {
+  flex: none;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--pf-line);
+  border-radius: 0;
+}
+.psm-search.over-list .psm-results {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 2;
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-panel-radius);
+  padding: 4px;
+  max-height: min(174px, 24dvh);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 10%);
+}
+@media (max-width: 560px) {
+  .psm-field-head { gap: 10px; }
+}
+.psm-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-field-gap);
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-control-radius);
+  padding: 0 10px;
+  color: var(--pf-muted);
+}
+.psm-search-field input {
+  min-width: 0;
+  flex: 1;
+  height: calc(var(--pf-field-height) - 2px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pf-text);
+}
+.pf-root .psm-search-field input:focus-visible { outline: none; }
+.psm-icon-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--pf-muted);
+}
+.psm-icon-btn:hover {
+  background: var(--pf-quiet);
+  color: var(--pf-text);
+}
+.psm-search-field .psm-icon-btn { margin-right: -5px; }
+.psm-results {
+  margin: 6px 0 0;
+  max-height: min(228px, 30dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.psm-option, .psm-chosen li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.psm-option[data-highlighted='true'] { background: var(--pf-wash); }
+.psm-option[aria-disabled='true'] { color: var(--pf-muted); cursor: default; }
+.psm-option[aria-disabled='true'][data-highlighted='true'] { background: var(--pf-quiet); }
+.psm-option-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.psm-option-name small { color: var(--pf-muted); font-size: var(--pf-caption-size); }
+.psm-option > svg { color: var(--pf-green); flex: none; }
+.psm-lookup-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--pf-body-size);
+  color: var(--pf-muted);
+}
+.psm-lookup-note { margin: 14px 0 0; }
+.psm-chosen {
+  margin: 14px 0 0;
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-panel-radius);
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(calc(var(--pf-selection-row) * 9 + 2px), 46dvh);
+  padding: 0;
+  list-style: none;
+}
+.psm-chosen li { padding: 6px 10px 6px 14px; min-height: var(--pf-selection-row); cursor: default; }
+.psm-chosen li > span:first-child { flex: 1; overflow-wrap: anywhere; }
+.psm-chosen li + li { border-top: 1px solid var(--pf-line); border-radius: 0; }
+
+.psm-source { min-width: 0; }
+.psm-source-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-field-gap);
+  border-bottom: 1px solid var(--pf-line);
+}
+.psm-source-head .bd-tabs { margin: 0 0 -1px; gap: clamp(14px, 3vw, 24px); border: 0; }
+.psm-source-head .bd-tabs button { padding: 2px 0 9px; line-height: 20px; }
+.psm-source-head .pf-text-btn { margin-bottom: 8px; white-space: nowrap; }
+.psm-source [role="tabpanel"]:not([hidden]) { margin-top: 14px; }
+@media (max-width: 420px) {
+  .psm-source-head { flex-wrap: wrap; }
+  .psm-source-head .pf-text-btn { margin-left: auto; }
+}

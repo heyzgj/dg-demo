@@ -1,0 +1,10 @@
+.bd-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.pf-file-reader header:has(.bd-copy-error) { flex-wrap: wrap; }
+.bd-copy-error { flex-basis: 100%; color: var(--pf-muted); font-size: 12px; }

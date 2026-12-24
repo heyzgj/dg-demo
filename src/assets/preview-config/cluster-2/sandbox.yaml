@@ -1,0 +1,10 @@
+metadata:
+  psm: flux.ai.preview
+
+component:
+  - type: rds
+    psm: demo.mysql.preview
+    data: ./data/rds.dat
+
+traffic: ./traffic.json
+site: cn

@@ -1,0 +1,159 @@
+.psm-config-dialog.pf-dialog[data-wide] {
+  --dialog-width: 940px;
+  --dialog-inset: 18px;
+  --reader-bar: 50px;
+  height: min(76dvh, 640px);
+}
+/* The PSM and filename share one title row. Keep the dialog's accessible name. */
+.psm-config-dialog.pf-dialog[data-variant="reader"] .pf-dialog-head {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: var(--reader-bar);
+  padding: 0 var(--dialog-inset);
+  border: 0;
+  z-index: 1;
+}
+.psm-config-dialog .pf-dialog-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.psm-config-dialog .pf-dialog-body,
+.config-browser .pf-file-viewer {
+  flex: 1;
+  min-height: 0;
+}
+.config-browser .pf-file-viewer {
+  grid-template-columns: clamp(218px, 26%, 252px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  border: 0;
+  border-radius: 0;
+}
+@media (min-width: 681px) {
+  .config-browser .pf-file-viewer[data-long-names] {
+    grid-template-columns: min(274px, 34%) minmax(0, 1fr);
+  }
+}
+.psm-directory {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: color-mix(in srgb, var(--pf-quiet) 58%, var(--pf-surface));
+  border-right: 1px solid var(--pf-line);
+}
+.psm-directory h3 {
+  flex: none;
+  display: block;
+  margin: 0;
+  padding-inline: var(--dialog-inset);
+  height: var(--reader-bar);
+  line-height: var(--reader-bar);
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--pf-line);
+}
+.config-browser .pf-file-list {
+  max-height: none;
+  border: 0;
+  padding: 10px 8px;
+  overscroll-behavior: contain;
+}
+.config-browser .pf-file-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-field-gap);
+  min-height: var(--pf-control-height);
+  padding: 5px 9px;
+  border-radius: var(--pf-control-radius);
+  font-size: var(--pf-body-size);
+}
+.config-browser .pf-file-list button:hover:not([aria-current]) {
+  background: color-mix(in srgb, var(--pf-line) 65%, transparent);
+}
+.config-browser .pf-file-list svg {
+  flex: none;
+  stroke-width: 1.65;
+}
+.config-browser .pf-file-list button:not([aria-current]) svg { color: var(--pf-muted); }
+.psm-cluster + .psm-cluster { margin-top: 6px; }
+.psm-config-dialog .psm-cluster > button { font-weight: 550; }
+.psm-config-dialog .psm-cluster button[data-selected] { color: var(--pf-green); }
+.psm-branch {
+  margin-left: 15px;
+  padding-left: 6px;
+  border-left: 1px solid var(--pf-line);
+}
+.psm-branch .pf-help { margin: 6px 10px; }
+.config-browser .pf-file-reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.config-browser .pf-file-reader header {
+  flex: none;
+  min-height: var(--reader-bar);
+  padding-inline: var(--dialog-inset) 56px;
+  background: var(--pf-surface);
+}
+.config-browser .pf-file-reader header code { font-size: var(--pf-body-size); }
+.config-browser .pf-source-scroll {
+  flex: 1;
+  max-height: none;
+  overscroll-behavior: contain;
+}
+.config-browser .art-source { width: 100%; }
+.config-browser .art-code-line > i {
+  flex: none;
+  min-width: 50px;
+  padding-right: 14px;
+  color: var(--pf-muted);
+}
+.config-browser .art-code-line > span {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.psm-config-dialog .psm-source-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pf-green);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+}
+.psm-config-dialog .psm-source-link:hover { text-decoration-color: currentColor; }
+.config-browser .pf-file-viewer > .pf-help { margin: var(--dialog-inset); }
+@media (max-width: 680px) {
+  .psm-config-dialog.pf-dialog[data-wide] { --dialog-inset: 14px; --reader-bar: 42px; }
+  .config-browser .pf-file-viewer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .psm-directory { border-right: none; border-bottom: 1px solid var(--pf-line); }
+  .psm-directory h3 { padding-right: 52px; }
+  .config-browser .pf-file-list { max-height: min(206px, 26dvh); padding: 6px; }
+  .config-browser .pf-file-list button { padding-inline: 6px; gap: 5px; }
+  .psm-branch { margin-left: 12px; padding-left: 4px; }
+  .config-browser .pf-file-reader header { padding-right: var(--dialog-inset); }
+  .config-browser .art-code-line > i { min-width: 38px; padding-right: 10px; }
+}
+
+@media (min-width: 365px) and (max-width: 680px) {
+  .config-browser .pf-file-list:has(.psm-cluster + .psm-cluster) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .psm-cluster + .psm-cluster { margin-top: 0; }
+}
