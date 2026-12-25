@@ -10,7 +10,7 @@ const proxy = 'flux.ai.lark_proxy'
 const router = 'flux.ai.router'
 let actions, rows, searchServices, server, tick, now, analysis, history
 function state() {
-  return JSON.parse(storage.get('sandbox.studio.demo.v1')).state
+  return JSON.parse(storage.get('sandbox.studio.demo.v2')).state
 }
 const readRows = () => rows(state())
 const row = (psm) => readRows().find((r) => r.item.psm === psm)
@@ -156,7 +156,7 @@ test('the initial Audit failure can be resolved by the example owner in its orig
 })
 
 test('the Audit migration adds a single demo attempt only to the original unclaimed fixture', async () => {
-  const key = 'sandbox.studio.demo.v1'
+  const key = 'sandbox.studio.demo.v2'
   const fresh = JSON.parse(storage.get(key))
   const expected = fresh.state.batches.find(b => b.id === auditExampleId)
   let index = 0

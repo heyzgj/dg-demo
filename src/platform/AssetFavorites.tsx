@@ -15,7 +15,7 @@ function load(key: string) {
 }
 
 export function useFavorites(directoryKey: string) {
-  const key = 'sandbox.bits.review.stars.' + directoryKey
+  const key = 'sandbox.bits.v2.review.stars.' + directoryKey
   const [version, refresh] = useReducer(n => n + 1, 0)
   const ids = useMemo(() => load(key), [key, version])
   useEffect(() => {

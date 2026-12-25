@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ChevronUp } from 'lucide-react'
 import { StatusIndicator } from './ui'
 import { envStatus, members, singleFilter, type EnvObject } from '../environment'
 import { FavoriteButton } from './AssetFavorites'
@@ -25,12 +27,13 @@ export function AssetTable({
   open: (row: AssetDirectoryRow) => void
 }) {
   return (
-    <table className="pf-table pf-assets-table pf-with-stars">
+    <table className="pf-table env-defaults-table pf-with-stars" aria-label="默认配置">
       <thead>
         <tr>
           <th>PSM</th>
-          <th>环境版本</th>
+          <th>配置版本</th>
           <th>状态</th>
+          <th>创建者</th>
           <th>更新时间</th>
         </tr>
       </thead>
@@ -55,6 +58,7 @@ export function AssetTable({
             <td>
               <EnvironmentStatus obj={row.item} analysis={row.analysisStatus} />
             </td>
+            <td><Creator user={row.item.createdBy} /></td>
             <td className="pf-date-cell">{updatedLabel(row.updatedAtMs)}</td>
           </tr>
         ))}
@@ -62,14 +66,37 @@ export function AssetTable({
     </table>
   )
 }
-export function TemplateTable({ rows, open }: { rows: Template[]; open: (id: string) => void }) {
+export function ServiceNames({ psms, query, preferred }: {
+  psms: string[]
+  query: string
+  preferred?: Set<string>
+}) {
+  const [expanded, setExpanded] = useState(false)
+  if (!psms.length) return <>—</>
+  const match = query ? psms.find(psm => psm.toLowerCase().includes(query)) : undefined
+  const first = match ?? psms.find(psm => preferred?.has(psm)) ?? psms[0]
   return (
-    <table className="pf-table pf-with-stars env-groups">
+    <div className="env-psms" title={psms.join('、')}>
+      <span>{expanded ? psms.join('、') : first}</span>
+      {psms.length > 1 && (
+        <button type="button" aria-expanded={expanded}
+          aria-label={expanded ? '收起服务' : '查看全部 ' + psms.length + ' 个服务'}
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? <ChevronUp size={13} /> : '+' + (psms.length - 1)}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function TemplateTable({ rows, open, query }: { rows: Template[]; open: (id: string) => void; query: string }) {
+  return (
+    <table className="pf-table pf-with-stars env-business-table" aria-label="业务环境">
       <thead>
         <tr>
           <th>环境名称</th>
-          <th>PSM 数量</th>
-          <th>环境版本</th>
+          <th>包含服务</th>
+          <th>配置版本</th>
           <th>状态</th>
           <th>创建者</th>
           <th>更新时间</th>
@@ -90,7 +117,7 @@ export function TemplateTable({ rows, open }: { rows: Template[]; open: (id: str
               </div>
             </td>
             <td>
-              <span title={members(t).join('、')}>{members(t).length}</span>
+              <ServiceNames psms={members(t)} query={query} />
             </td>
             <td>{t.environment?.version === 0 ? '—' : 'v' + (t.environment?.version ?? 1)}</td>
             <td>

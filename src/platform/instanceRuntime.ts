@@ -42,7 +42,10 @@ function summarize(row: InstanceRecord, state: DemoState): RuntimeSummary {
     : []
   const psms = services.map((s) => s.psm)
   const templateId = sb.templateRef?.id
-  const template = templateId && state.templates.find(t => t.id === templateId)
+  // A renamed or republished environment must not rewrite the instance's origin.
+  const pinned = templateId && task.templateSnapshot?.id === templateId ? task.templateSnapshot : undefined
+  const template = pinned ?? state.templates.find(t => t.id === templateId &&
+    (t.visibility === 'Public' || t.owner === state.user))
   const historical = ended || row.historical
   const running = !historical && phase.status === 'ready'
   return {
@@ -65,8 +68,8 @@ function summarize(row: InstanceRecord, state: DemoState): RuntimeSummary {
     source: {
       psms,
       label: template ? template.name : (templateId ?? psms.join('、')),
-      templateId: template ? template.id : undefined,
-      ...(task.templateSnapshot?.environment && {environmentVersion: sb.templateRef?.version}),
+      templateId,
+      environmentVersion: sb.templateRef?.version,
     },
   }
 }

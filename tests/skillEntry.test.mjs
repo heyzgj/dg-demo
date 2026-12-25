@@ -29,7 +29,7 @@ after(async () => {
 })
 beforeEach(() => actions.reset())
 const model = (id) => {
-  const state = JSON.parse(store.get('sandbox.studio.demo.v1')).state
+  const state = JSON.parse(store.get('sandbox.studio.demo.v2')).state
   const task = state.tasks.find((t) => t.id === id)
   return { state, task, choices: suggestions(task, state) }
 }

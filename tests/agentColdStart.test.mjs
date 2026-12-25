@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import { createServer } from 'vite'
 
 const store = new Map()
-const key = 'sandbox.studio.demo.v1'
+const key = 'sandbox.studio.demo.v2'
 const state = () => JSON.parse(store.get(key)).state
 const task = id => state().tasks.find(t => t.id === id)
 const text = turn => turn.parts.filter(part => part.kind === 'text').map(part => part.text).join('\n')
@@ -194,6 +194,7 @@ test('retrying the mixed template resumes only the failed service, preserving it
 
 test('DevGround first run waits for consent, checks the original build and only fixes it with a separate confirmation', async () => {
   const { firstRunPrompt, confirmFirstRun, repairFirstRun } = await server.ssrLoadModule('/src/devGround.ts')
+  assert.equal(firstRunPrompt,'请按照 https://sandbox-prd-demo.pages.dev/install.md 的指引配置 DevGround。')
   const id = actions.newTask(firstRunPrompt)
   const before = state().batches.length
   assert.equal(task(id).initialPrompt, firstRunPrompt)

@@ -18,6 +18,8 @@ export interface InspectionItem {
   raw?: string
   fileReference?: string
   file?: RunFile
+  configVersion?: string
+  revision?: string
 }
 const middlewareKinds = new Set(['mock-mid', 'MySQL', 'Redis', 'MongoDB', 'BMQ', 'RocketMQ', 'TCC'])
 
@@ -63,6 +65,9 @@ function serviceItem(service: Service): InspectionItem {
     name: service.psm, kind: 'TCE', target: service.psm, state, ready: service.ready,
     detail: service.error ?? '', error: service.error,
     fields: service.deployedVersion ? { 实际版本: service.deployedVersion } : {},
+    configVersion: service.version,
+    // A resolved package or branch alone is not evidence of a deployed commit.
+    revision: service.deployedVersion && /^[a-f0-9]{7,40}$/i.test(service.code) ? service.code : undefined,
   }
 }
 

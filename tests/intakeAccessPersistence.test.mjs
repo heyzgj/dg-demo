@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
-const key = 'sandbox.studio.demo.v1'
+const key = 'sandbox.studio.demo.v2'
 const scheduler = 'flux.ai.scheduler'
 const delivery = 'flux.ai.delivery'
 const records = new Map()

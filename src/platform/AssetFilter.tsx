@@ -1,34 +1,44 @@
-import { statusOptions } from '../environment'
-import { Select } from './ui'
+const scopes = [
+  ['favorites', '我收藏的'],
+  ['managed', '我管理的'],
+  ['all', '全部'],
+]
+const resultsScopes = [['batch', '本次预热'], ...scopes]
 
-type Props = {
-  scope: string
-  filter: string
-  onChange: (scope: string, filter: string) => void
-}
-
-export function AssetFilter({ scope, filter, onChange }: Props) {
-  const scopes = [
-    ['favorites', '我收藏的'],
-    ['managed', '我管理的'],
-    ['all', '全部'],
-  ]
-  if (scope === 'batch') scopes.unshift(['batch', '本次分析'])
+export function AssetFilter({ scope, onChange }: { scope: string; onChange: (scope: string) => void }) {
+  const options = scope === 'batch' ? resultsScopes : scopes
   return (
-    <>
-      <div className="env-scopes" role="group" aria-label="环境范围">
-        {scopes.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={scope === key} onClick={() => onChange(key, filter)}>
+    <div className="pf-section-bar">
+      <div role="tablist" aria-label="环境范围">
+        {options.map(([key, label], index) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={scope === key}
+            aria-controls="env-directory"
+            id={'env-scope-' + key}
+            title={key === 'managed' ? '我创建的业务环境和默认配置' : undefined}
+            className={scope === key ? 'selected' : ''}
+            tabIndex={scope === key ? 0 : -1}
+            onClick={() => onChange(key)}
+            onKeyDown={event => {
+              const next = event.key === 'ArrowRight' ? (index + 1) % options.length
+                : event.key === 'ArrowLeft' ? (index + options.length - 1) % options.length
+                : event.key === 'Home' ? 0
+                : event.key === 'End' ? options.length - 1
+                : null
+              if (next === null) return
+              event.preventDefault()
+              const target = event.currentTarget.parentElement?.children[next] as HTMLButtonElement
+              target.focus()
+              target.click()
+            }}
+          >
             {label}
           </button>
         ))}
       </div>
-      <Select
-        label="按状态筛选"
-        value={filter}
-        options={statusOptions}
-        onChange={(value) => onChange(scope, value)}
-      />
-    </>
+    </div>
   )
 }

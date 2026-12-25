@@ -152,9 +152,9 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
         <div className="sk-main">
           <h1>Agent-first 的业务仿真沙箱</h1>
           <p>
-            <span>单 PSM 环境适合快速验证一个服务的改动。</span>
+            <span>让 Agent 在隔离环境中调试代码、复现异常、验证改动。</span>
             <span>
-              多 PSM 环境适合跨服务联调和回归测试。{' '}
+              直接提供 PSM，或复用团队的业务环境。{' '}
               <a className="sk-link sk-docs" href={docsUrl} target="_blank" rel="noopener noreferrer">
                 使用文档
                 <ArrowUpRight size={14} aria-hidden="true" />
@@ -192,15 +192,13 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
                 <button type="button" aria-label="关闭" onClick={() => setFeedback(null)}>
                   <X size={14} />
                 </button>
-                <p>请手动复制到项目会话。未打开项目时，请补充要验证的 PSM。</p>
+                <p>请手动复制指令。</p>
                 <textarea aria-label="首次验证指令" readOnly value={task} autoFocus onFocus={(e) => e.currentTarget.select()} />
               </div>
             )}
           </div>
           <div className="sk-handoff" role="status">
-            {copied && (feedback === 'trae'
-              ? '在 TRAE 项目中粘贴发送。若未启动，请手动打开 TRAE。'
-              : '粘贴到项目会话。没有打开项目时，请补充要验证的 PSM。')}
+            {feedback === 'trae' && '在 TRAE 项目中粘贴发送。若未启动，请手动打开 TRAE。'}
           </div>
         </div>
         <SkillGuide notify={notify} />

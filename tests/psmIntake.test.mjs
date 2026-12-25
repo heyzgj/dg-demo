@@ -12,7 +12,7 @@ const G = 'flux.ai.gateway',
 const R = 'flux.ai.router',
   scheduler = 'flux.ai.scheduler',
   redis = 'toutiao.redis.flux_gateway'
-const read = () => JSON.parse(storage.get('sandbox.studio.demo.v1')).state
+const read = () => JSON.parse(storage.get('sandbox.studio.demo.v2')).state
 const batch = (id) => read().batches.find((b) => b.id === id)
 const asset = (psm) => read().assets.find((a) => a.psm === psm)
 

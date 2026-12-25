@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test'
 import { createServer } from 'vite'
 
 const store = new Map()
-const state = () => JSON.parse(store.get('sandbox.studio.demo.v1')).state
+const state = () => JSON.parse(store.get('sandbox.studio.demo.v2')).state
 const group = id => state().templates.find(t => t.id === id)
 const env = id => group(id).environment
 const task = id => state().tasks.find(t => t.id === id)
@@ -74,8 +74,18 @@ test('the whole service group is analyzed once without creating separate PSM int
   assert.equal(notices[0].environment.owner, before.user)
 })
 
-test('equal service sets may serve different purposes, while IDs stay unique and a group needs two PSMs', () => {
-  assert.throws(() => create('alone', [gateway]), /至少/)
+test('equal service sets may serve different purposes, while IDs stay unique and one PSM is enough', () => {
+  assert.throws(() => create('empty', []), /至少/)
+  const single = create('alone', [gateway])
+  actions.finishEnvironment(single)
+  assert.deepEqual(launch(single).sandbox.services.map(s => s.psm), [gateway])
+  actions.updateEnvironment(single,1,{operation:'调整服务', psms:[gateway,delivery]})
+  actions.finishEnvironment(single)
+  assert.deepEqual(model.members(group(single)),[gateway,delivery])
+  actions.updateEnvironment(single,2,{operation:'调整服务', psms:[delivery]})
+  actions.finishEnvironment(single)
+  assert.deepEqual(model.members(group(single)),[delivery])
+  assert.throws(()=>actions.updateEnvironment(single,3,{operation:'调整服务',psms:[]}), /至少/)
   const a = create('regression')
   const b = create('perf', [gateway, delivery], '  性能测试  ')
   assert.throws(() => create(a, [gateway, worker]), e => e.kind === 'id')
@@ -175,7 +185,7 @@ test('a service without access cannot join a published environment or appear in 
   assert.deepEqual(launch(id).sandbox.services.map(s => s.psm), [gateway, delivery])
 })
 
-test('refresh publishes a new environment version without altering a running instance or another group', () => {
+test('a recheck without file changes preserves the version and independent runs', () => {
   const id = create('group_refresh')
   const other = create('other_group')
   actions.finishEnvironment(id)
@@ -189,7 +199,8 @@ test('refresh publishes a new environment version without altering a running ins
   assert.deepEqual(env(id).files, files)
   assert.equal(env(other).version, 1)
   assert.equal(task(run.id).sandbox.templateRef.version, 'v1')
-  assert.equal(launch(id).sandbox.templateRef.version, 'v2')
+  assert.equal(launch(id).sandbox.templateRef.version, 'v1')
+  assert.equal(env(id).version, 1)
 })
 
 test('single PSM edits apply only to the targeted cluster, preserving identically named files and prior releases', () => {
@@ -253,4 +264,53 @@ test('two services cannot publish conflicting values for a shared TCC key from s
   actions.finishEnvironment(id)
   assert.equal(env(id).failure, undefined)
   assert.equal(env(id).version, 2)
+})
+
+test('business creation generates a stable ID, submits once, and does not alter default configurations', () => {
+  const before = state()
+  const req = { name:'离线演练', psms:[worker,worker], description:'隔离外部依赖', owner:before.user, submission:'one' }
+  const { id } = actions.submitBusiness(req)
+  assert.match(id,/^env_[0-9a-f]{12}$/)
+  assert.equal(actions.submitBusiness(req).id,id)
+  assert.equal(state().templates.length, before.templates.length + 1)
+  actions.finishEnvironment(id)
+  assert.deepEqual(model.members(group(id)), [worker])
+  const published = env(id)
+  actions.editBusinessInfo(id, req.owner, '新演练', '修改用途')
+  assert.equal(group(id).definition.name,'新演练')
+  assert.deepEqual(env(id),published)
+  assert.deepEqual(state().assets,before.assets)
+  assert.deepEqual(state().batches,before.batches)
+  assert.throws(()=>actions.submitBusiness({...req,owner:'RD B'}), /身份/)
+  assert.throws(()=>actions.submitBusiness({...req,submission:'other',psms:['flux.ai.restricted_service']}), /权限/)
+})
+
+test('matching PSMs only return visible candidates and a fork uses published data, never instance state', () => {
+  const req = { name:'验证 A', description:'请求重放', psms:[worker,delivery], owner:state().user, submission:'A' }
+  const {id} = actions.submitBusiness(req)
+  actions.finishEnvironment(id)
+  const custom = env(id).files.map(f=>({...f,raw:f.raw.replace('Demo workspace','Named seed')}))
+  actions.updateEnvironment(id,1,{operation:'修改配置',files:custom})
+  actions.finishEnvironment(id)
+  launch(id)
+  const second = {...req,name:'验证 B',psms:[delivery,worker],submission:'B'}
+  const before = state()
+  assert.deepEqual(actions.submitBusiness(second),{review:[id]})
+  assert.equal(state().templates.length, before.templates.length)
+  const reviewed = [id]
+  assert.throws(()=>actions.submitBusiness({...second,reviewed,copy:{id,version:1}}),/更新/)
+  assert.throws(()=>actions.submitBusiness({...req,submission:'again',reviewed}),/同名/)
+  const fork = actions.submitBusiness({...second,reviewed,copy:{id,version:2}}).id
+  actions.finishEnvironment(fork)
+  assert.notEqual(fork,id)
+  assert.deepEqual(env(fork).files,custom)
+  assert.equal(env(fork).source.version,2)
+  assert.equal(group(fork).usages,undefined)
+  assert.equal(env(fork).version,1)
+  assert.equal(env(id).version,2)
+  const personal = actions.submitBusiness({...req,submission:'private',psms:[delivery,gateway]}).review
+  assert.ok(personal.includes('cache_lab'))
+  actions.setUser('RD B')
+  const other = actions.submitBusiness({...req,owner:'RD B',submission:'others',psms:[delivery,gateway]})
+  assert.ok(!other.review?.includes('cache_lab'))
 })

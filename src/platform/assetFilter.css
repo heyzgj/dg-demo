@@ -1,42 +1,208 @@
-.pf-select.af {
+.pf-section-bar [role='tab']:hover {
+  color: var(--pf-green);
+}
+.pf-directory {
+  container: directory / inline-size;
+}
+.pf-directory .pf-toolbar {
+  gap: 10px;
+}
+.pf-directory .pf-search {
+  flex: 1 1 0;
+  width: auto;
+  max-width: 270px;
+}
+.pf-directory .pf-select-trigger {
+  min-width: 100px;
+  justify-content: space-between;
+}
+.env-kind {
+  display: inline-flex;
+  padding: 3px;
+  height: var(--pf-control-height);
+  border-radius: var(--pf-control-radius);
+  background: var(--pf-quiet);
+}
+.env-kind button {
+  font-size: var(--pf-body-size);
+  color: var(--pf-muted);
+  height: 100%;
+  padding: 0 13px;
+  border-radius: 3px;
+  border: 0;
+  background: transparent;
+  white-space: nowrap;
+}
+.env-kind button:hover {
+  color: var(--pf-green);
+}
+.env-kind button[aria-pressed='true'] {
+  background: var(--pf-surface);
+  color: var(--pf-green);
+  outline: 1px solid var(--pf-line);
+  font-weight: 550;
+}
+.env-instance-range {
+  margin-left: auto;
+  font-size: var(--pf-caption-size);
+  color: var(--pf-muted);
+}
+.pf-directory .pf-table {
+  --status-width: clamp(104px, 10cqi, 144px);
+  --creator-width: clamp(110px, 13cqi, 170px);
+  --date-width: clamp(126px, 12cqi, 156px);
+}
+.pf-directory .pf-table th:nth-last-child(3) {
+  width: var(--status-width);
+}
+.pf-directory .pf-table th:nth-last-child(2) {
+  width: var(--creator-width);
+}
+.pf-directory .pf-table th:last-child {
+  width: var(--date-width);
+}
+.pf-directory :is(.env-business-table, .env-defaults-table) th:nth-last-child(4) {
+  width: clamp(96px, 10cqi, 136px);
+}
+.pf-directory .env-business-table {
+  min-width: 760px;
+}
+.pf-directory .env-defaults-table {
+  min-width: 646px;
+}
+.pf-directory .env-business-table th:nth-child(2) {
+  width: 27%;
+}
+.pf-directory .pf-instances-table th:nth-child(2) {
+  width: 31%;
+}
+.pf-directory .env-business-table td:first-child {
+  padding-block: 9px;
+}
+.env-psms, .env-source {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.env-psms > span:first-child, .env-source > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.env-psms > button, .env-source > small {
+  flex: none;
+  font-size: var(--pf-caption-size);
+  color: var(--pf-muted);
+}
+.env-psms:has([aria-expanded=true]) > span:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.env-psms > button {
   display: inline-flex;
   align-items: center;
+  min-height: 20px;
+  padding: 0 6px;
+  background: var(--pf-quiet);
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-control-radius);
+  line-height: 18px;
 }
-
-.pf-select.af .af-trigger { gap: 7px; }
-.pf-select.af .af-trigger[data-active=true] {
-  color: var(--bits-accent);
-  border-color: color-mix(in srgb, var(--bits-accent) 55%, var(--pf-line));
+.env-psms > button:hover {
+  color: var(--pf-green);
+  border-color: currentColor;
 }
-.pf-toolbar .af .af-trigger[aria-expanded=true] {
-  border-color: var(--bits-accent);
-  outline-offset: -1px;
+@container directory (max-width: 950px) {
+  .pf-directory .pf-table {
+    --status-width: 94px;
+    --creator-width: 106px;
+    --date-width: 116px;
+  }
+  .pf-directory :is(.env-business-table, .env-defaults-table) th:nth-last-child(4) {
+    width: 90px;
+  }
+  .pf-directory .env-business-table th:nth-child(2) {
+    width: 24%;
+  }
+  .pf-directory .pf-table :is(th,td):not(:first-child) {
+    padding-inline: 8px;
+  }
+  .pf-directory .env-kind button {
+    padding-inline: 10px;
+  }
 }
-.pf-select.af .af-trigger[data-active=true] svg { color: inherit; }
-.af .af-menu {
-  display: flex;
-  padding: 6px 0;
-  min-width: 0;
-  max-height: min(244px, 70vh);
-  overflow-y: auto;
+@container directory (max-width: 720px) {
+  .pf-directory .pf-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 8px;
+  }
+  .pf-directory .env-kind {
+    justify-self: start;
+  }
+  .pf-directory .pf-create-action, .env-instance-range {
+    grid-area: 1 / 2;
+  }
+  .pf-directory .pf-search {
+    max-width: none;
+    grid-area: 2 / 1;
+  }
+  .pf-directory .pf-select {
+    grid-area: 2 / 2;
+  }
+  .pf-directory .pf-select-trigger {
+    width: 100%;
+  }
+  .pf-directory .pf-select-menu {
+    left: auto;
+    right: 0;
+  }
 }
-.af .af-menu.is-above { top: auto; bottom: calc(100% + 5px); }
-.af-menu [role=group] {
-  flex: none;
-  width: min(136px, calc(50vw - 16px));
-  padding-inline: 6px;
+@container directory (max-width: 410px) {
+  .pf-directory .env-kind {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .pf-directory .env-kind button {
+    flex: 1;
+  }
+  .pf-directory .pf-create-action, .env-instance-range {
+    grid-area: 3 / 1 / auto / -1;
+  }
 }
-.af-menu [role=group] + [role=group] { border-left: 1px solid var(--pf-line); }
-.af .af-label {
-  display: block;
-  color: var(--subtle);
-  font: 500 12px/20px var(--sans);
-  padding: 3px 10px 5px;
+@media (max-width: 430px) {
+  .app .pf-section-bar [role='tab'] {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
 }
-.af .af-menu button {
-  height: 32px;
-  font-size: 13px;
-  padding: 0 10px;
+/* Keep names and status visible at narrow widths. Extra metadata remains on each detail page. */
+@container directory (max-width: 840px) {
+  .pf-directory .pf-table {
+    min-width: 0;
+  }
+  .pf-directory .env-business-table :is(th, td):nth-child(3) {
+    display: none;
+  }
 }
-.af .af-menu button:focus-visible { outline-offset: -2px; }
-.af .af-menu button + button { margin-top: 2px; }
+@container directory (max-width: 720px) {
+  .pf-directory .pf-table :is(th, td):last-child {
+    display: none;
+  }
+}
+@container directory (max-width: 570px) {
+  .pf-directory .pf-table :is(th, td):nth-last-child(2) {
+    display: none;
+  }
+  .pf-directory .env-business-table th:nth-child(2) {
+    width: 31%;
+  }
+}
+@container directory (max-width: 460px) {
+  .pf-directory .pf-table :is(th, td):nth-child(2) {
+    display: none;
+  }
+  .pf-directory .pf-table {
+    --status-width: 86px;
+  }
+}

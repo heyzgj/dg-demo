@@ -1,7 +1,7 @@
 import type { DemoState } from '../types'
 
 export const demoRouteInstance = 'sbx-flux-route-demo'
-const legacyClockKey = 'sandbox.bits.runtime-demo.started'
+const legacyClockKey = 'sandbox.bits.v2.runtime-demo.started'
 const sessionStart = new Date().toISOString()
 
 // Older saved workspaces have no debugger clock. Persist its first tick across reloads.

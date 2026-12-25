@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw, Settings2 } from 'lucide-react'
+import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw, Settings2, CopyPlus, Pencil } from 'lucide-react'
 import { actions, useDemo } from '../engine'
 import {
   envId,
@@ -30,6 +30,8 @@ type Props = {
   backLabel: string
   close: () => void
   notify: Notify
+  onStart?: (prompt: string) => void
+  onCreated?: (id: string) => void
   onAccess?: (psm: string) => void
   analysis?: ReactNode
   showAnalysis?: boolean
@@ -42,6 +44,8 @@ export function EnvironmentDetail({
   close,
   notify,
   onAccess,
+  onStart,
+  onCreated,
   analysis,
   resources,
   showAnalysis,
@@ -51,6 +55,7 @@ export function EnvironmentDetail({
   const id = envId(obj)
   const group = 'psm' in obj ? undefined : obj
   const name = 'psm' in obj ? obj.psm : obj.name
+  const prompt = group ? environmentPrompt(id) : psmDetailUsePrompt(id)
   const owner = 'psm' in obj ? obj.createdBy : obj.owner
   const psms = useMemo(() => members(obj), [obj])
   const env = useMemo(() => initialEnvironment(state, obj), [obj, state])
@@ -61,7 +66,7 @@ export function EnvironmentDetail({
   const [dialog, setDialog] = useState(showAnalysis ? '分析记录' : '')
   const [path, setPath] = useState('')
   const [opened, setOpened] = useState(false)
-  const [edit, setEdit] = useState(false)
+  const [edit, setEdit] = useState<'services' | 'copy' | 'info'>()
   const [confirmExit, setConfirmExit] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
@@ -95,6 +100,18 @@ export function EnvironmentDetail({
         <div className="psm-title-line">
           <div className="psm-title pf-starred-name">
             <h1>{name}</h1>
+            {group?.definition && owner === state.user && (
+              <button
+                type="button"
+                className="pf-icon"
+                disabled={busy || dirty}
+                title="编辑环境信息"
+                aria-label="编辑环境信息"
+                onClick={() => setEdit('info')}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
             <FavoriteButton id={id} name={name} detail />
             {activeAssetCheck ? (
               <StatusIndicator tone="active" label="更新中" />
@@ -112,21 +129,32 @@ export function EnvironmentDetail({
                 onClick={() => submit({ operation: '环境保鲜' })}
               >
                 <RefreshCw size={14} />
-                环境保鲜
+                重新检查
               </button>
             )}
-            {!!version && (
+            {canRead && (
               <CopyAction
                 className="pf-btn"
                 label="复制使用指令"
                 caption="复制使用指令"
-                value={group ? environmentPrompt(id) : psmDetailUsePrompt(id)}
+                value={prompt}
                 notify={notify}
               />
+            )}
+            {canRead && onStart && (
+              <button
+                type="button"
+                className="pf-btn primary"
+                disabled={dirty}
+                onClick={() => onStart(prompt)}
+              >
+                在 Flux 中使用
+              </button>
             )}
           </div>
         </div>
         {group?.definition?.description && <p className="env-description">{group.definition.description}</p>}
+        {!group && <p className="env-description">仅指定此 PSM 启动沙箱时，Agent 会使用这份默认配置。</p>}
         <dl className="psm-meta template-meta">
           {group && (
             <div>
@@ -146,8 +174,19 @@ export function EnvironmentDetail({
           )}
           {!!version && (
             <div>
-              <dt>环境版本</dt>
+              <dt>配置版本</dt>
               <dd>v{version}</dd>
+            </div>
+          )}
+          {env.source && (
+            <div>
+              <dt>复制自</dt>
+              <dd>
+                <a className="bd-link" href={'#/bits/templates/' + encodeURIComponent(env.source.id)}>
+                  {env.source.name}
+                </a>{' '}
+                · v{env.source.version}
+              </dd>
             </div>
           )}
           {owner && (
@@ -242,14 +281,14 @@ export function EnvironmentDetail({
               <thead>
                 <tr>
                   <th>PSM</th>
-                  <th>代码版本</th>
+                  <th>版本策略</th>
                 </tr>
               </thead>
               <tbody>
                 {psms.map((p) => (
                   <tr key={p}>
                     <td>{p}</td>
-                    <td>线上最新</td>
+                    <td>启动时解析</td>
                   </tr>
                 ))}
               </tbody>
@@ -266,10 +305,23 @@ export function EnvironmentDetail({
               </button>
             )}
             {group && (
-              <button type="button" className="pf-btn" disabled={busy || dirty} onClick={() => setEdit(true)}>
-                <Settings2 size={14} />
-                调整服务
-              </button>
+              <div className="pf-actions">
+                {onCreated && (
+                  <button type="button" className="pf-btn" disabled={dirty} onClick={() => setEdit('copy')}>
+                    <CopyPlus size={14} />
+                    基于此环境创建
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="pf-btn"
+                  disabled={busy || dirty}
+                  onClick={() => setEdit('services')}
+                >
+                  <Settings2 size={14} />
+                  调整服务
+                </button>
+              </div>
             )}
           </div>
           <div role="tabpanel" aria-label={tab}>
@@ -330,7 +382,7 @@ export function EnvironmentDetail({
                   <table className="pf-table env-updates">
                     <thead>
                       <tr>
-                        <th>环境版本</th>
+                        <th>配置版本</th>
                         <th>操作</th>
                         <th>更新内容</th>
                         <th>操作人</th>
@@ -390,11 +442,21 @@ export function EnvironmentDetail({
       )}
       {edit && group && (
         <TemplateCreate
-          editing={group}
+          editing={edit === 'services' ? group : undefined}
+          source={edit === 'copy' ? group : undefined}
+          metadata={edit === 'info' ? group : undefined}
           state={state}
-          close={() => setEdit(false)}
-          onCreated={() => {
-            setEdit(false)
+          close={() => setEdit(undefined)}
+          onCreated={(newId) => {
+            setEdit(undefined)
+            if (newId !== id) {
+              onCreated?.(newId)
+              return
+            }
+            if (edit === 'info') {
+              notify('环境信息已更新')
+              return
+            }
             select('环境概览')
           }}
         />

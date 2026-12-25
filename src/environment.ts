@@ -30,6 +30,8 @@ type Change = {
   error?: string
 }
 export type Environment = {
+  submission?: string
+  source?: { id: string; name: string; version: number }
   version: number
   files: EnvFile[]
   history: Change[]
@@ -193,10 +195,10 @@ export function initialEnvironment(s: DemoState, obj: EnvObject): Environment {
   }
 }
 
-export function createGroup(s: DemoState, input: TemplateInput, description: string) {
+export function createGroup(s: DemoState, input: TemplateInput, description: string, files?: EnvFile[]) {
   const def = templateFromInput(s, input)
   const psms = def.refs.map((r) => r.psm)
-  if (psms.length < 2) throw Error('多 PSM 环境至少需要两个服务。')
+  if (!psms.length) throw Error('请至少选择一个服务。')
   const obj: Template = {
     id: def.id,
     name: def.name,
@@ -210,7 +212,7 @@ export function createGroup(s: DemoState, input: TemplateInput, description: str
   }
   touchAssetActivity(obj)
   s.templates.unshift(obj)
-  enqueue(s, obj, { operation: '创建环境', owner: s.user, psms, files: groupFiles(psms), ticks: 0 })
+  enqueue(s, obj, { operation: '创建环境', owner: s.user, psms, files: files ?? groupFiles(psms), ticks: 0 })
   return obj.id
 }
 
@@ -247,8 +249,8 @@ export function updateEnvironment(s: DemoState, id: string, version: number, req
   let psms = members(obj)
   let files = env.files
   if (req.operation === '调整服务') {
-    if ('psm' in obj || new Set(req.psms).size < 2 || new Set(req.psms).size !== req.psms.length)
-      throw Error('请至少保留两个不同的 PSM。')
+    if ('psm' in obj || !req.psms.length || new Set(req.psms).size !== req.psms.length)
+      throw Error('请至少保留一个服务，并移除重复项。')
     const retained = psms.filter((p) => req.psms.includes(p))
     const added = req.psms.filter((p) => !psms.includes(p))
     const available = new Set(searchServices(s).map((entry) => entry.psm))
@@ -449,7 +451,7 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
   delete env.job
   touchAssetActivity(obj)
   if (error) env.failure = { reason: error, draft: job }
-  else {
+  else if (operation !== '环境保鲜') {
     if ('psm' in obj) publishSingle(obj, files)
     else {
       obj.checked = true
@@ -474,7 +476,9 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
     version: error ? undefined : env.version,
   })
   const name = 'psm' in obj ? obj.psm : obj.name
-  const title = error ? operation + '失败' : '环境 v' + env.version + ' 已就绪'
+  const title = error ? operation + '失败' : operation === '环境保鲜'
+    ? '复查通过，沿用 v' + env.version
+    : '配置 v' + env.version + ' 已就绪'
   s.notices.unshift({
     id: 'env-' + ++s.sequence,
     read: false,
@@ -491,11 +495,11 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
 }
 
 export const environmentPrompt = (id: string) =>
-  '请使用 DevGround 多 PSM 环境 ' + id + ' 的最新可用配置启动独立沙箱，检查服务就绪状态，并返回实例链接。'
+  '请使用 DevGround 业务环境 ' + id + ' 的最新可用配置启动独立沙箱，检查服务就绪状态，并返回实例链接。'
 
 export function environmentVersions(s: DemoState, tm: Template, owner: User) {
   const env = tm.environment
-  if (!env?.version) return { ok: false as const, reason: '当前环境尚未通过整体分析。' }
+  if (!env?.version) return { ok: false as const, reason: '业务环境尚未就绪，请在环境详情查看检查进度。' }
   const denied = members(tm).find((p) => !hasUseAccess(s, p, owner))
   if (denied) return { ok: false as const, reason: '缺少 ' + denied + ' 的使用权限。' }
   const items = environmentMap(members(tm), env.files)

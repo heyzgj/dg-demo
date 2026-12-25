@@ -41,7 +41,7 @@ after(async () => {
 beforeEach(() => actions.reset())
 
 function read(id) {
-  const { state } = JSON.parse(store.get('sandbox.studio.demo.v1'))
+  const { state } = JSON.parse(store.get('sandbox.studio.demo.v2'))
   const task = state.tasks.find((t) => t.id === id)
   return { task, state }
 }

@@ -21,7 +21,7 @@ export function PsmAccessPage({ state, psm, usageOnly, groupName, back }: Props)
   }
 
   return (
-    <WorkPage title="权限申请" back={back} backLabel={groupName ? '返回环境 · '+groupName : usageOnly ? '单 PSM 环境' : '返回 PSM 详情'}
+    <WorkPage title="权限申请" back={back} backLabel={groupName ? '返回环境 · '+groupName : usageOnly ? '默认配置' : '返回 PSM 详情'}
       className="psm-access-page" subtitle={psm}>
       <div aria-live="polite">
         {missing.map(({ scope, request }) => {

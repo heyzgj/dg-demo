@@ -344,7 +344,7 @@ test('the normal Agent entry point emits real simulated request logs, then updat
     const { actions } = await server.ssrLoadModule('/src/engine.ts')
     const { readRuntimeInstance } = await server.ssrLoadModule('/src/platform/instanceRuntime.ts')
     actions.reset()
-    const state = () => JSON.parse(storage.get('sandbox.studio.demo.v1')).state
+    const state = () => JSON.parse(storage.get('sandbox.studio.demo.v2')).state
     const initial = state()
     const blocked = initial.tasks.find((task) => task.variant === 'startup-blocked')
     const live = readRuntimeInstance(initial, blocked.sandbox.id)
@@ -668,4 +668,86 @@ test('retained files are readable without a running instance and archived instan
   assert.match(empty, /实例已结束，暂无配置快照/)
   assert.doesNotMatch(empty, /重试|复制全部配置|最后留存/)
   assert.doesNotMatch(render('sbx-flux-service-starting'), /仅运行中的实例可使用 Webshell/)
+})
+
+test('the instance shows only checks from its own stored Agent receipts, including a shareable previous run', async () => {
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { InstanceDetail } = await server.ssrLoadModule('/src/platform/InstanceDetail.tsx')
+  const { readRuntimeInstance } = await server.ssrLoadModule('/src/platform/instanceRuntime.ts')
+  const { instanceReports } = await server.ssrLoadModule('/src/platform/instanceReports.ts')
+  const state = sampleState()
+  const sandbox = { ...row().sandbox, templateRef: { id: 'save', version: 'v2' } }
+  const task = {
+    id: 'task', owner: state.user, sandbox, turns: [],
+    templateSnapshot: { id: 'save', name: '原业务环境' },
+  }
+  state.tasks.push(task)
+  state.templates.push({ id: 'save', name: '新版', environment: { version: 5 } })
+  const read = () => readRuntimeInstance(state, sandbox.id)
+  assert.equal(read().source.label, '原业务环境')
+  assert.equal(read().source.environmentVersion, 'v2')
+  assert.deepEqual(instanceReports(state, read()), [])
+  const receipt = (id, deployed_version) => ({
+    path: 'results/sandbox.json', body: JSON.stringify({ id, services: [{ psm: 'sample.api.test', deployed_version }] }),
+  })
+  const evidence = (sandbox_id, outcome, detail) => ({
+    path: 'results/readiness.yaml',
+    body: JSON.stringify({
+      sandbox_id, conclusion: 'ready', checks: [{ name: 'IAM 超时', outcome, evidence: detail }],
+    }),
+  })
+  state.turnFiles = {
+    receipt1: receipt(sandbox.id, 'test-1'), receipt2: receipt(sandbox.id, 'test-2'),
+    first: evidence(sandbox.id, 'failed', 'HTTP 500 retryable=false'),
+    next: evidence(sandbox.id, 'passed', 'HTTP 503 retryable=true'),
+    foreign: evidence('other', 'failed', '不可见'),
+    corrupt: { path: 'results/readiness.yaml', body: 'checks: [broken' },
+  }
+  const turn = (id, ...fileIds) => ({ id, role: 'assistant', fileIds })
+  task.turns.push(turn('t/1', 'receipt1', 'first'), turn('t/2', 'receipt2', 'next'),
+    turn('foreign', 'receipt2', 'foreign'), turn('broken', 'receipt1', 'corrupt'))
+  const reports = instanceReports(state, read())
+  assert.deepEqual(reports.map(r => r.id), ['t/1', 't/2'])
+  const render = check => renderToStaticMarkup(createElement(InstanceDetail, {
+    state, id: sandbox.id, params: new URLSearchParams({ check }), onAsset() {}, onClose() {},
+  }))
+  const first = render('t/1')
+  assert.match(first, /test-1/)
+  assert.match(first, /HTTP 500/)
+  assert.match(first, /写入后响应丢失/)
+  assert.match(first, /复制验证链接/)
+  assert.doesNotMatch(first, /test-2|HTTP 503|不可见/)
+  assert.match(render('t/2'), /HTTP 503/)
+  assert.match(render('missing'), /未找到这次验证记录/)
+  state.user = 'RD B'
+  assert.deepEqual(instanceReports(state, { ...read(), owner: 'RD A', taskId: task.id }), [])
+  state.user = 'RD A'
+  sandbox.services.push({ psm: 'flux.ai.restricted_service' })
+  assert.deepEqual(instanceReports(state, read()), [])
+  assert.doesNotMatch(render('t/1'), /HTTP 500|复制验证链接|原业务环境/)
+})
+
+test('only live readable stores offer an instance query, separate from retained snapshot files', async () => {
+  const { createElement } = await import('react')
+  const { renderToStaticMarkup } = await import('react-dom/server')
+  const { InstanceDetail } = await server.ssrLoadModule('/src/platform/InstanceDetail.tsx')
+  const state = sampleState()
+  const sandbox = { ...row().sandbox, db: 'demo_db', saveRows: [] }
+  Object.assign(sandbox.services[0], { code: '12abc77', deployedVersion: '2.5.9', version: 'v2' })
+  state.tasks.push({ id: 'task', owner: state.user, sandbox })
+  const render = tab => renderToStaticMarkup(createElement(InstanceDetail, {
+    state, id: sandbox.id, params: new URLSearchParams({ tab }), onAsset() {}, onClose() {},
+  }))
+  const live = render('Resources')
+  assert.match(live, /查询数据/)
+  assert.match(live, /默认配置/)
+  assert.match(live, /v2/)
+  assert.match(live, /12abc77/)
+  assert.match(live, /2.5.9/)
+  assert.doesNotMatch(live, /查看证据/)
+  assert.doesNotMatch(render('Config'), /查询数据/)
+  sandbox.status = 'reclaimed'
+  assert.doesNotMatch(render('Resources'), /查询数据/)
+  assert.match(render('Config'), /code_revision/)
 })

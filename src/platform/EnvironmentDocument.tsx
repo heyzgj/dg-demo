@@ -89,7 +89,7 @@ function SnapshotReader({ markers, text, section, snapshotAt }: ReaderProps) {
       <nav className="psm-directory" aria-label="快照目录">
         <h3>{snapshotAt
           ? <time dateTime={snapshotAt} title={displayInstanceTime(snapshotAt)}>最后留存 {shortInstanceTime(snapshotAt)}</time>
-          : '快照目录'}</h3>
+          : <>快照目录 <small>采集时间未记录</small></>}</h3>
         <div className="pf-file-list">
           {markers.map(({ key, label, files }, index) => {
             const expanded = !closed[key]

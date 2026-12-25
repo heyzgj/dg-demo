@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
 import { createServer } from 'vite'
 
-const storageKey = 'sandbox.studio.demo.v1'
+const storageKey = 'sandbox.studio.demo.v2'
 const storage = new Map()
 let server, actions, conversationTurns, filesForTurn, workspaceFiles
 

@@ -37,6 +37,9 @@ function resourceLine(item: InspectionItem) {
       }
     } catch { /* Legacy errors are plain text, not resource definitions. */ }
   }
+  if (service && item.configVersion && !['—', 'latest'].includes(item.configVersion))
+    definition.config_version ??= item.configVersion
+  if (service && item.revision) definition.code_revision ??= item.revision
   const version = item.fields['实际版本']
   if (service && version && version !== '—') definition.package_version ??= version
   const fields = Object.entries(definition).map(([key, value]) => key + ': ' + JSON.stringify(value))
@@ -65,11 +68,14 @@ function observedRule(item: InspectionItem) {
   ].join('\n')
 }
 
+// A snapshot or report can refer to several services in one payload.
+export function canInspectInstance(state: DemoState, model: RuntimeInstance) {
+  return (!model.taskId || model.owner === state.user) &&
+    model.source.psms.every(psm => canViewPsmConfig(state, psm))
+}
+
 export function instanceSnapshot(state: DemoState, model: RuntimeInstance) {
-  // This document can join several services in one file. A partial redaction
-  // could still expose a restricted service via another service's payload.
-  if ((model.taskId && model.owner !== state.user) ||
-      model.source.psms.some(psm => !canViewPsmConfig(state, psm))) return
+  if (!canInspectInstance(state, model)) return
 
   const { records, observations } = instanceMaterials(state, model)
   const groups: Record<SnapshotSection, string[]> = { resources: [], mocks: [], seed_data: [], traffic: [] }

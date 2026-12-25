@@ -281,7 +281,7 @@ export function EnvironmentFiles({
   }
   const stale = editing && !submitted && baseVersion.current !== version
   const failure = stale
-    ? '环境版本已更新，请复制需要保留的修改，再取消编辑并重新打开最新配置。'
+    ? '配置版本已更新，请复制需要保留的修改，再取消编辑并重新打开最新配置。'
     : problem
       ? (problem.path !== active ? problem.path + ' · ' : '') +
         (problem.line ? '第 ' + problem.line + ' 行，' : '') +
@@ -392,7 +392,7 @@ export function EnvironmentFiles({
                 <span role="status">
                   {busy
                     ? '正在验证环境能否启动…'
-                    : (dirty ? '已修改 ' + changedCount + ' 个文件，' : '') + '检查通过后发布新版本'}
+                    : (dirty ? '已修改 ' + changedCount + ' 个文件，' : '') + '检查通过后供新实例使用，已启动的实例不受影响'}
                 </span>
               )}
             </footer>

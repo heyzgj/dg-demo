@@ -49,7 +49,7 @@ export function WorkPage({
   )
 }
 export function useFormDraft<T extends object>(key: string, initial: T, restore?: (saved: T) => T) {
-  const storageKey = 'sandbox.bits.draft.' + key
+  const storageKey = 'sandbox.bits.v2.draft.' + key
   const [form, setForm] = useState<T>(() => {
     try {
       const raw = sessionStorage.getItem(storageKey)

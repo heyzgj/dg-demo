@@ -1,235 +1,300 @@
-import { useId, useMemo, useState } from 'react'
-import { X } from 'lucide-react'
-import { actions, visibleTemplates } from '../engine'
-import { members } from '../environment'
-import { TemplateConflict, templateOptions, type VersionChoice } from '../templateCreation'
-import { validTemplateId } from '../templateDefinition'
+import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowUpRight } from 'lucide-react'
+import { actions } from '../engine'
+import { initialEnvironment, members } from '../environment'
+import { similarEnvironments } from '../businessEnvironment'
+import { canViewPsmConfig, newSubmissionKey } from '../psmIntake'
 import type { DemoState, Template } from '../types'
-import { mergeTemplateServices } from '../templateImport'
-import { canViewPsmConfig } from '../psmIntake'
+import { environmentMap } from './environmentMap'
+import { EnvironmentStatus } from './Lists'
 import { PlatformDialog } from './PlatformDialog'
-import { TemplateImport, emptyImport, pendingServices } from './TemplateImport'
+import { ServicePicker } from './ServicePicker'
 import './templateCreate.css'
 
-export function TemplateCreate({
-  state,
-  close,
-  onCreated,
-  editing,
-}: {
+type Props = {
   state: DemoState
   close: () => void
   onCreated: (id: string, submitted?: boolean) => void
   editing?: Template
-}) {
-  const formId = useId()
-  const [name, setName] = useState(editing?.name ?? '')
-  const [id, setId] = useState(editing?.id ?? '')
-  const [description, setDescription] = useState('')
-  const [draft, setDraft] = useState(emptyImport)
-  const [feedback, setFeedback] = useState('')
-  const original = editing ? members(editing) : []
-  const [services, setServices] = useState<Record<string, VersionChoice>>(() =>
-    Object.fromEntries(original.map((p) => [p, { mode: 'online', value: '' }])),
-  )
-  const [error, setError] = useState<Error>()
-  const duplicate = error instanceof TemplateConflict ? error : undefined
-  const options = useMemo(() => templateOptions(state), [state])
-  const available = useMemo(() => new Map(options.map((o) => [o.psm, o])), [options])
-  const selected = Object.keys(services)
-  const [touched, setTouched] = useState(false)
-  const invalid = !!id.trim() && !validTemplateId(id.trim())
-  const same = (list: string[]) =>
-    list.length === selected.length && list.every((p) => Object.hasOwn(services, p))
-  const similar = !editing && selected.length >= 2 && visibleTemplates(state).find((t) => same(members(t)))
-  const ready =
-    !!name.trim() &&
-    !!id.trim() &&
-    !invalid &&
-    selected.length >= 2 &&
-    !same(original) &&
-    !pendingServices(draft).length &&
-    !duplicate
-  function remove(psm: string) {
-    const next = { ...services }
-    delete next[psm]
-    setServices(next)
-    setError(undefined)
-    setFeedback('')
-  }
-  function add(psms: string[]) {
-    const result = mergeTemplateServices(services, psms, available)
-    if (result.added) {
-      setServices(result.services)
-      setError(undefined)
-    }
-    setFeedback(result.duplicates ? '已跳过 ' + result.duplicates + ' 个重复项' : '')
-    const correction = result.remaining.length ? result.remaining.join('\n') : undefined
-    if (draft.source === 'tree') {
-      setDraft({ ...draft, node: '', treeQuery: '', picked: [] })
-    } else if (draft.source === 'bulk') {
-      // A paste from search can require correction while there is a separate unfinished bulk draft.
-      setDraft({ ...draft, text: draft.correction !== undefined ? draft.text : '', correction })
-    } else {
-      setDraft(
-        correction
-          ? {
-              ...draft,
-              source: 'bulk',
-              query: '',
-              correction: [correction, draft.correction].filter(Boolean).join('\n'),
-            }
-          : { ...draft, query: '' },
-      )
-    }
-  }
+  source?: Template
+  metadata?: Template
+}
 
+function configurationSummary(t: Template, state: DemoState) {
+  const env = initialEnvironment(state, t)
+  if (!env.version) return env.failure ? '分析失败，暂无可用配置' : '正在分析服务依赖'
+  const items = environmentMap(members(t), env.files)
+  const components = new Set(
+    items.filter((i) => i.section === 'component' && i.source?.length).map((i) => i.type),
+  )
+  const mocks = new Set(items.filter((i) => i.section === 'mock').map((i) => i.name))
+  const pass = new Set(items.filter((i) => i.section === 'passthrough').map((i) => i.name))
+  const rows = [
+    ['初始数据', [...components].join('、') || '未指定'],
+    ['Mock', [...mocks].join('、') || '无'],
+    ['透传', [...pass].join('、') || '无'],
+  ]
+  return (
+    <span className="tc-summary">
+      {rows.map(([key, value]) => (
+        <span key={key}>
+          <span>{key}</span>
+          <span>{value}</span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+export function TemplateCreate({ state, close, onCreated, editing, source, metadata }: Props) {
+  const formId = useId()
+  const [submission] = useState(newSubmissionKey)
+  const [name, setName] = useState(metadata?.name ?? (source ? source.name.slice(0, 59) + ' 副本' : ''))
+  const [description, setDescription] = useState((metadata ?? source)?.definition?.description ?? '')
+  const [selected, setSelected] = useState(() => (editing ? members(editing) : source ? members(source) : []))
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [review, setReview] = useState<string[]>()
+  const [choice, setChoice] = useState('')
+  const nameField = useRef<HTMLInputElement>(null)
+  const reviewPanel = useRef<HTMLDivElement>(null)
+  const original = editing ? members(editing) : []
+  const [version] = useState(() => (source ?? editing)?.environment?.version ?? 1)
+  const matches = review ? similarEnvironments(state, selected).filter((t) => review.includes(t.id)) : []
+  const existing = matches.find((t) => t.id === choice) ?? matches[0]
+  const canCopy = existing && (existing.environment?.version ?? 1) > 0
+  const duplicate = matches.some(
+    (t) => t.name === name.trim() && (t.definition?.description ?? '') === description.trim(),
+  )
+  const blocked = selected.find((p) => !canViewPsmConfig(state, p))
+  const valid = editing
+    ? selected.length !== original.length || selected.some((p) => !original.includes(p))
+    : name.trim() &&
+      (!metadata ||
+        name.trim() !== metadata.name ||
+        description.trim() !== (metadata.definition?.description ?? ''))
+  const ready = !!valid && (!!metadata || (selected.length > 0 && !pending && !blocked))
+
+  useEffect(() => {
+    if (review) reviewPanel.current?.focus()
+  }, [review])
+
+  function back() {
+    setError('')
+    setReview(undefined)
+    setChoice('')
+    requestAnimationFrame(() => nameField.current?.focus())
+  }
+  function submit() {
+    if (!ready) return
+    setError('')
+    try {
+      if (metadata) {
+        actions.editBusinessInfo(metadata.id, state.user, name, description)
+        onCreated(metadata.id)
+      } else if (editing) {
+        actions.updateEnvironment(editing.id, version, { operation: '调整服务', psms: selected })
+        onCreated(editing.id, true)
+      } else {
+        const copy = source
+          ? { id: source.id, version }
+          : canCopy
+            ? { id: existing.id, version: existing.environment?.version ?? 1 }
+            : undefined
+        const result = actions.submitBusiness({
+          owner: state.user,
+          name,
+          description,
+          psms: selected,
+          submission,
+          copy,
+          reviewed: source ? similarEnvironments(state, selected).map((t) => t.id) : review,
+        })
+        if (result.review) setReview(result.review)
+        else onCreated(result.id, true)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '提交失败，请重试。')
+    }
+  }
+  const hint = metadata
+    ? '修改名称和用途不会改变环境 ID 或配置版本。'
+    : editing
+      ? '服务变更通过检查后，才会用于新实例。'
+      : source
+        ? '仅复制已发布的配置，不包含运行数据。'
+        : pending
+          ? '请先处理批量输入中尚未添加的内容。'
+          : blocked
+            ? '请先申请权限，或移除受限服务。'
+            : selected.length > 1
+              ? '将这 ' + selected.length + ' 个服务放入同一个业务环境。'
+              : '可选择一个或多个服务。'
   return (
     <PlatformDialog
-      className="tc-dialog"
-      title={editing ? '调整环境服务' : '创建多 PSM 环境'}
+      className={'tc-dialog' + (review || source || metadata ? ' tc-compact' : '')}
+      title={
+        review
+          ? '已有环境使用相同的服务'
+          : editing
+            ? '调整环境服务'
+            : metadata
+              ? '编辑环境信息'
+              : source
+                ? '基于此环境创建'
+                : '创建业务环境'
+      }
       close={close}
+      wide={!review && !source && !metadata}
       actions={
-        <>
-          <span className="pf-dialog-hint">
-            {editing
-              ? '增删服务将重新分析环境，通过前继续使用当前版本。'
-              : selected.length === 1
-                ? '再添加一个 PSM，即可创建多服务环境。'
-                : '按线上版本整体分析，完成后会通过飞书通知你。'}
-          </span>
-          <button type="button" className="pf-btn" onClick={close}>
-            取消
-          </button>
-          <button type="submit" form={formId} className="pf-btn primary" disabled={!ready}>
-            {editing ? '重新分析' : '创建环境'}
-          </button>
-        </>
+        review ? (
+          <>
+            <button type="button" className="pf-text-btn tc-back" onClick={back}>
+              返回修改
+            </button>
+            <button
+              type="button"
+              className="pf-btn"
+              disabled={duplicate || !existing || !ready}
+              onClick={submit}
+            >
+              {canCopy ? '复制为独立环境' : '独立创建'}
+            </button>
+            <button
+              type="button"
+              className="pf-btn primary"
+              disabled={!existing}
+              onClick={() => onCreated(existing.id)}
+            >
+              查看已有环境
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="pf-dialog-hint">{hint}</span>
+            <button type="button" className="pf-btn" onClick={close}>
+              取消
+            </button>
+            <button type="submit" form={formId} className="pf-btn primary" disabled={!ready}>
+              {editing ? '重新分析' : metadata ? '保存' : '创建环境'}
+            </button>
+          </>
+        )
       }
     >
       <form
         id={formId}
+        hidden={!!review}
         autoComplete="off"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!ready) return
-          try {
-            if (editing) {
-              actions.updateEnvironment(id, editing.environment?.version ?? 1, {
-                operation: '调整服务',
-                psms: selected,
-              })
-              onCreated(id, true)
-            } else onCreated(actions.createGroup({ name, id, services }, description, state.user), true)
-          } catch (e) {
-            setError(e instanceof Error ? e : new Error('提交失败，请重试。'))
-          }
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!review) submit()
         }}
       >
+        {source && (
+          <p className="tc-origin">
+            来源　{source.name} · v{version}　/　{selected.length} 个服务
+          </p>
+        )}
         {!editing && (
           <div className="tc-fields">
             <label>
               环境名称
               <input
+                ref={nameField}
                 value={name}
-                maxLength={64}
                 required
-                placeholder="例如 Flux 日常回归"
+                maxLength={64}
+                placeholder="例如 保存链路联调"
                 onChange={(e) => {
-                  setError(undefined)
                   setName(e.target.value)
+                  setError('')
                 }}
               />
             </label>
             <label>
-              环境 ID
-              <input
-                value={id}
-                required
-                placeholder="例如 flux_regression"
-                spellCheck={false}
-                aria-invalid={(touched && invalid) || !!duplicate}
-                onBlur={() => setTouched(true)}
-                onChange={(e) => {
-                  setError(undefined)
-                  setId(e.target.value)
-                }}
-              />
-            </label>
-            {touched && invalid && <div role="alert">小写字母开头，最多 64 位，可含数字、下划线和短横线</div>}
-            {duplicate && (
-              <div role="alert">
-                环境 ID 已被占用。
-                {visibleTemplates(state).some((t) => t.id === duplicate.templateId) && (
-                  <button
-                    type="button"
-                    className="pf-text-btn"
-                    onClick={() => onCreated(duplicate.templateId)}
-                  >
-                    查看已有环境
-                  </button>
-                )}
-              </div>
-            )}
-            <label className="env-purpose">
               用途（选填）
               <input
                 value={description}
                 maxLength={120}
-                placeholder="描述团队要验证的业务场景"
-                onChange={(e) => setDescription(e.target.value)}
+                placeholder="说明适合验证的业务场景"
+                onChange={(e) => {
+                  setDescription(e.target.value)
+                  setError('')
+                }}
               />
             </label>
           </div>
         )}
-        <section className="tc-services" aria-label="环境服务">
-          <TemplateImport
-            state={state}
-            draft={draft}
-            edit={(changes) => {
-              setDraft((current) => ({ ...current, ...changes }))
-              setFeedback('')
-            }}
-            selected={new Set(selected)}
-            options={options.map((o) => o.psm)}
-            add={add}
-          />
-          {feedback && (
-            <div className="tc-feedback" role="status">
-              {feedback}
-            </div>
-          )}
-          {!!selected.length && (
-            <div className="tc-rows" aria-label="已添加的 PSM">
-              <div className="tc-row tc-row-head">已添加 {selected.length} 个 PSM</div>
-              {selected.map((psm) => (
-                <div key={psm} className="tc-row">
-                  <span className="tc-psm">{psm}</span>
-                  {!canViewPsmConfig(state, psm) && <span className="tc-feedback">需要申请权限</span>}
-                  <button
-                    type="button"
-                    className="psm-icon-btn"
-                    aria-label={'移除 ' + psm}
-                    onClick={() => remove(psm)}
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          {similar && (
-            <div className="env-similar">
-              相同服务已用于
-              <a href={'#/bits/templates/' + similar.id} target="_blank" rel="noopener noreferrer">
-                {similar.name}
-              </a>
-              ，可按不同用途创建独立环境。
-            </div>
-          )}
-          {error && !duplicate && <div role="alert">{error.message}</div>}
-        </section>
+        {!source && !metadata && (
+          <section className="tc-services" aria-label="环境服务">
+            <ServicePicker
+              state={state}
+              mode="business"
+              selected={selected}
+              onPendingChange={setPending}
+              onChange={(next) => {
+                setSelected(next)
+                setError('')
+              }}
+            />
+          </section>
+        )}
       </form>
+      {review && (
+        <div className="tc-review" ref={reviewPanel} tabIndex={-1}>
+          {existing ? (
+            <>
+              <p>只想验证新代码或临时更换测试数据？可以直接复用已有环境。</p>
+              <div className="tc-matches">
+                {matches.map((t) => (
+                  <label key={t.id} className="tc-match" data-picked={matches.length > 1 && t === existing}>
+                    {matches.length > 1 && (
+                      <input
+                        type="radio"
+                        name="source"
+                        checked={t === existing}
+                        onChange={() => {
+                          setChoice(t.id)
+                          setError('')
+                        }}
+                      />
+                    )}
+                    <span>
+                      <span className="tc-match-head">
+                        <a
+                          href={'#/bits/templates/' + encodeURIComponent(t.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {t.name} <ArrowUpRight size={13} />
+                        </a>
+                        <EnvironmentStatus obj={t} />
+                        <small>
+                          {t.owner}
+                          {t.visibility === 'Private' ? ' · 仅自己可见' : ''}
+                        </small>
+                      </span>
+                      {t.definition?.description && <span>{t.definition.description}</span>}
+                      <small>{configurationSummary(t, state)}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p>
+                {duplicate
+                  ? '已有相同名称和用途的环境。如需单独维护，请返回修改。'
+                  : canCopy
+                    ? '如果需要独立维护数据和 Mock 规则，可复制为「' + name.trim() + '」后再修改。'
+                    : '当前环境暂无可用配置。独立创建将重新分析所选服务。'}
+              </p>
+            </>
+          ) : (
+            <p>可用环境已变更，请返回重新提交。</p>
+          )}
+        </div>
+      )}
+      {error && <div role="alert">{error}</div>}
     </PlatformDialog>
   )
 }

@@ -3,7 +3,7 @@ import { D, G } from './scenarios'
 import type { DemoState } from './types'
 
 export const installGuide = 'https://sandbox-prd-demo.pages.dev/install.md'
-export const firstRunPrompt = '请按照 ' + installGuide + ' 的指引配置 DevGround，并带我在当前项目中完成第一次验证。'
+export const firstRunPrompt = '请按照 ' + installGuide + ' 的指引配置 DevGround。'
 export const retryExample = '重试会重复写入吗？让鉴权超时一次，再重试保存并核对写入记录。'
 export const routingExample = '保存返回 200 却没入库。查一下请求到了下游，还是命中了 Mock。'
 export const exampleCommand = (text: string) => '/sandbox-cp ' + text
@@ -40,6 +40,6 @@ export function firstRunPlan(state: DemoState) {
     '- 模拟鉴权超时，检查接口是否提示可重试，并确认没有写入。\n' +
     '- 恢复鉴权，重试同一笔请求，确认只写入一条记录。\n' +
     '- 另发一笔正常请求，确认保存成功。',
-    '要开始吗？我会核对接口响应和实际写入记录，保留现场供你查看，不修改代码。',
+    '要开始吗？我会回读数据库核对写入次数，临时规则只对本次实例生效。本次覆盖鉴权超时后重试，未覆盖写入成功后响应丢失的情况。',
   ].join('\n\n')
 }

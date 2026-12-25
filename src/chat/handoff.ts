@@ -278,6 +278,16 @@ export function handoffSummary(t: Task, base: string) {
   if (sb.saveValidation && t.evidence.some(e => e.name === '依赖恢复后重试')) return saveResultText(t)
   if (sb.cacheValidation && t.caseId === 2)
     return '缓存过期后可以正常重新加载。' + (t.evidence.find(e => e.name === '缓存过期后重新加载')?.detail ?? '')
+  if (sb.templateRef?.version && t.templateSnapshot?.environment && !verifiedOutcome(t)) {
+    const env = t.templateSnapshot
+    const services = sb.services.map(s => '`' + s.psm + '`').join('、')
+    return [
+      '已用业务环境「' + env.name + '」' + sb.templateRef.version + ' 启动独立实例 `' + sb.id + '`。',
+      services + ' 已就绪，服务探针和路由检查通过。尚未发送业务请求。',
+      testGuidance(t),
+      '业务泳道 `' + sb.lane + '`。',
+    ].filter(Boolean).join('\n\n')
+  }
   const deployment = sb.services.map((s) => '`' + s.psm + '`').join('、')
   const daily = t.variant === 'daily-success'
   const recovered = t.variant === 'startup-blocked'

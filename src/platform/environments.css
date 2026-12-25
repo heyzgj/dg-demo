@@ -1,48 +1,3 @@
-.pf-toolbar:has(.env-scopes) {
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.env-scopes {
-  display: inline-flex;
-  align-items: center;
-  order: -1;
-  padding: 3px;
-  height: var(--pf-control-height);
-  background: var(--pf-quiet);
-  border-radius: var(--pf-control-radius);
-}
-.env-scopes button {
-  font-size: var(--pf-body-size);
-  color: var(--pf-muted);
-  height: 100%;
-  padding: 0 13px;
-  border-radius: 3px;
-  white-space: nowrap;
-}
-.env-scopes button:hover {
-  color: var(--pf-text);
-}
-.env-scopes button[aria-pressed='true'] {
-  background: var(--pf-surface);
-  color: var(--pf-green);
-  outline: 1px solid var(--pf-line);
-  font-weight: 500;
-}
-.pf-list .pf-assets-table th:nth-child(2) {
-  width: 16%;
-}
-.pf-list .env-groups th:is(:nth-child(2), :nth-child(3)) {
-  width: clamp(108px, 11%, 144px);
-}
-.pf-list .env-groups th:nth-child(4) {
-  width: clamp(108px, 12%, 148px);
-}
-.pf-list .env-groups.pf-table th:nth-child(5) {
-  width: clamp(138px, 15%, 198px);
-}
-.pf-list .env-groups.pf-table th:last-child {
-  width: clamp(144px, 14%, 168px);
-}
 .env-detail .psm-title {
   flex-wrap: wrap;
 }
@@ -126,31 +81,7 @@
 .env-updates td {
   height: 44px;
 }
-@media (max-width: 1180px) {
-  .pf-toolbar .env-scopes button {
-    padding-inline: 10px;
-  }
-  .pf-toolbar:has(.env-scopes) .pf-search {
-    width: clamp(180px, 21vw, 245px);
-  }
-  .pf-list .env-groups.pf-table :is(th, td):not(:first-child) {
-    padding-inline: 12px;
-  }
-  .pf-list .env-groups.pf-table th:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
-    width: 96px;
-  }
-}
 @media (max-width: 760px) {
-  .pf-toolbar:has(.env-scopes) .pf-search {
-    order: 1;
-    flex: 1 1 60%;
-  }
-  .pf-toolbar:has(.env-scopes) .pf-select {
-    order: 2;
-  }
-  .pf-toolbar:has(.env-scopes) .pf-btn {
-    order: -1;
-  }
   .env-job span {
     display: block;
     margin-left: 0;
@@ -162,9 +93,6 @@
   gap: 2px;
   min-width: 0;
   text-align: left;
-}
-.pf-list .env-groups td:first-child {
-  padding-block: 8px;
 }
 .env-group-name .pf-entity {
   justify-self: start;

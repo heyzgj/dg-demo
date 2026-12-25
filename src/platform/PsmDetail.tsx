@@ -35,7 +35,7 @@ type Props = {
   notify: Notify
 }
 
-export function AssetDetail({ internalPreview, status, sourceBatch, asset, close, requestAccess, onRetry, onStart, onResume, backLabel = '单 PSM 环境', openHistory, recordId, notify }: Props) {
+export function AssetDetail({ internalPreview, status, sourceBatch, asset, close, requestAccess, onRetry, onStart, onResume, backLabel = '默认配置', openHistory, recordId, notify }: Props) {
   const state = useDemo()
   const { psm } = asset
   const showHistory = internalPreview && canViewPsmConfig(state, psm)
@@ -90,7 +90,7 @@ export function AssetDetail({ internalPreview, status, sourceBatch, asset, close
       )}
     </p>
   )
-  if (current.snapshot) return <EnvironmentDetail obj={asset} backLabel={backLabel} close={close} notify={notify}
+  if (current.snapshot) return <EnvironmentDetail obj={asset} onStart={onStart} onAccess={requestAccess} backLabel={backLabel} close={close} notify={notify}
     showAnalysis={showHistory&&!!openHistory} activeAssetCheck={recent==='in-progress'}
     analysis={showHistory?<PsmHistoryTable rows={records} recordId={recordId} notify={notify}/>:undefined}
     resources={<>
@@ -114,7 +114,7 @@ export function AssetDetail({ internalPreview, status, sourceBatch, asset, close
         {permissionBatch && <TccPermissionAction state={state} batch={permissionBatch} psm={psm} />}
       </header>
       <div className="bd-workbar">
-        <DetailTabs label="单 PSM 环境" tabs={showHistory ? tabs : tabs.slice(0, -1)} active={tab} onChange={setTab} />
+        <DetailTabs label="默认配置" tabs={showHistory ? tabs : tabs.slice(0, -1)} active={tab} onChange={setTab} />
         <div className="bd-tools" ref={setToolsHost}>
           {tab === '分析记录' && progress?.stage && (
             <span className="psm-analysis-stage" role="status">{progress.stage}</span>

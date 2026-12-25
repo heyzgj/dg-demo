@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 
 let server, actions, definition, getTurns
 const storage = new Map()
-const key = 'sandbox.studio.demo.v1'
+const key = 'sandbox.studio.demo.v2'
 const gateway = 'flux.ai.gateway'
 const delivery = 'flux.ai.delivery'
 const legacySandboxHeading = '使用 sandbox skill 创建沙箱，拉起以下指定版本的 TCE 服务：'

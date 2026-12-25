@@ -49,8 +49,8 @@ import './bitsShell.css'
 type Route = { page: 'agent' | 'bits'; section: Section; target?: string }
 type Dialog = 'scenes' | 'search' | 'help' | 'reset' | null
 const sections: Record<Section, string> = {
-  assets: '单 PSM 环境',
-  templates: '多 PSM 环境',
+  assets: '默认配置',
+  templates: '业务环境',
   instances: '实例列表',
   records: '接入与权限记录',
 }
@@ -58,7 +58,7 @@ const wideChat = '(min-width: 1200px)'
 function defaultFilesOpen() {
   return (
     window.matchMedia(wideChat).matches &&
-    localStorage.getItem('sandbox.files') !== 'closed'
+    localStorage.getItem('sandbox.v2.files') !== 'closed'
   )
 }
 const userNames: User[] = ['RD A', 'RD B', '业务 POC']
@@ -135,7 +135,7 @@ function App() {
   useEffect(() => setInternalViewer(undefined), [state.user, workspaceGeneration])
   const [menu, setMenu] = useState<'user' | 'notif' | null>(null)
   const [dark, setDark] = useState(
-    () => localStorage.getItem('sandbox.theme') === 'dark',
+    () => localStorage.getItem('sandbox.v2.theme') === 'dark',
   )
   const [rail, setRail] = useState(() => window.innerWidth > 760)
   const [filesOpen, setFilesOpen] = useState(defaultFilesOpen)
@@ -146,7 +146,7 @@ function App() {
   const changeFilesOpen = (open: boolean) => {
     setFilesOpen(open)
     if (window.matchMedia(wideChat).matches)
-      localStorage.setItem('sandbox.files', open ? 'open' : 'closed')
+      localStorage.setItem('sandbox.v2.files', open ? 'open' : 'closed')
   }
   useEffect(() => {
     const screen = window.matchMedia(wideChat)
@@ -282,7 +282,7 @@ function App() {
   function resetWorkspace() {
     actions.reset()
     Object.keys(sessionStorage)
-      .filter((key) => key.startsWith('sandbox.bits.draft.') || key.startsWith('sandbox.bits.psm-list.'))
+      .filter((key) => key.startsWith('sandbox.bits.v2.draft.') || key.startsWith('sandbox.bits.v2.review.'))
       .forEach((key) => sessionStorage.removeItem(key))
     setWorkspaceGeneration((n) => n + 1)
     toRoute('agent')
@@ -359,12 +359,12 @@ function App() {
   }, [])
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    localStorage.setItem('sandbox.theme', dark ? 'dark' : 'light')
+    localStorage.setItem('sandbox.v2.theme', dark ? 'dark' : 'light')
   }, [dark])
   useEffect(() => {
     document.title =
-      (isAgent ? 'Coding Agent' : route.target ? sections[route.section] : '仿真沙箱') + ' · Bits'
-  }, [isAgent, route.section])
+      (isAgent ? 'Coding Agent' : route.target ? sections[route.section] : '仿真沙箱') + ' · Bits · V2'
+  }, [isAgent, route.section, route.target])
   useEffect(() => {
     if (previousNotice.current.user !== state.user) setToast('')
     else if (latestNotice && noticePhase !== 'starting' &&

@@ -24,7 +24,7 @@ const words = (value: string) =>
     .filter(Boolean)
 type DirectoryNode = (typeof directoryNodes)[number]
 
-function rankedNodes(query: string) {
+export function rankedNodes(query: string) {
   const tokens = words(query)
   if (!tokens.length) return []
   const term = tokens.join('/')

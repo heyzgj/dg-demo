@@ -1,3 +1,4 @@
+import { submitBusiness, editBusinessInfo, type BusinessRequest } from './businessEnvironment'
 import { advanceEnvironment, createGroup, environmentPrompt, environmentVersions, findEnvironment, initialEnvironment, members, updateEnvironment, type UpdateRequest } from './environment'
 import { expandPreviewDemo, installPreviewDemo, restorePreviewFailureMessage } from './previewDemo'
 import { isTemplateCreateExample, readVersionedSkillPrompt, templateDetailUsePrompt, templateIdFromUsePrompt, withoutSkillInstall } from './templateSkillPrompts'
@@ -116,7 +117,7 @@ export { hasActiveAsset } from './jobs'
 export { scenarios, serviceTree }
 export type * from './types'
 
-const key = 'sandbox.studio.demo.v1'
+const key = 'sandbox.studio.demo.v2'
 const initialTime = '2026-12-01 10:42'
 const stamp = () =>
   new Date(Date.now()).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16)
@@ -1372,6 +1373,14 @@ function initialize(resetDemoClock = false): DemoState {
   gateway.createdBy = '业务 POC'
   s.assets.find(a => a.psm === 'flux.ai.preview')!.createdBy = '业务 POC'
   s.assets.find(a => a.psm === 'flux.ai.audit')!.createdBy = 'RD A'
+  const purposes: Record<string, string> = {
+    flux_ai_baseline: '联调保存、交付和飞书消息通知',
+    flux_version_mix: '验证不同版本的服务能否协同工作',
+    cache_lab: '验证缓存失效后能否读取最新数据',
+  }
+  for (const t of s.templates) {
+    if (t.definition && purposes[t.id]) t.definition.description = purposes[t.id]
+  }
   seedGatewayHistory(gateway, initialTime)
   includeGatewayChecks(gateway)
   return s
@@ -3066,6 +3075,12 @@ function reclaimInstance(s: DemoState, t: Task) {
   t.record.push('实例已回收，任务验证证据已保留。')
 }
 export const actions = {
+  submitBusiness(request: BusinessRequest) {
+    return update(s=>submitBusiness(s,request))
+  },
+  editBusinessInfo(id:string, owner:User, name:string, description:string) {
+    return update(s=>editBusinessInfo(s,id,owner,name,description))
+  },
   createGroup(input:TemplateInput, description:string, owner:User) {
     return update(s=>{
       if (s.user!==owner) throw Error('当前用户已切换。')

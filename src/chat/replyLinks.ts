@@ -215,6 +215,8 @@ export function linksForReply(task: Task, turn: ChatTurn, state: DemoState): Rep
       else if (params.get('tab') === 'Mock') link = { ...link, label: '查看 Mock 规则' }
       else if (params.get('tab') === 'Data') link = { ...link, label: '查看数据材料' }
     }
+    if (section === 'templates' && task.templateSnapshot?.environment && target === task.templateId)
+      link = { ...link, label: '查看业务环境' }
     if (section === 'assets') {
       const legacy = /^([\w-]+(?:\.[\w-]+){2,})@[\w.-]+$/.exec(target)
       if (legacy) link = { ...link, ...assetLink(legacy[1]) }

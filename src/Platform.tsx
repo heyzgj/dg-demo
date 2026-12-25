@@ -25,7 +25,7 @@ import {
 } from './platform/catalog'
 import { creatingId } from './platform/runtimeExamples'
 import { instanceFilterValue } from './platform/instanceLifecycle'
-import { InstanceList, instanceFilters } from './platform/Instances'
+import { InstanceList, instanceFilters, usesDefaultConfig } from './platform/Instances'
 import { statusFilterOption } from './platform/ProductStatus'
 import { InstanceDetail } from './platform/InstanceDetail'
 import { filterRuntimeInstances, listRuntimeInstances } from './platform/instanceRuntime'
@@ -34,6 +34,7 @@ import type { Section } from './platform/ui'
 import { WorkPage } from './platform/workflow'
 import './platform.css'
 import './platform/environments.css'
+import './platform/assetFilter.css'
 
 type Props = {
   onStart: (prompt: string) => void
@@ -46,16 +47,24 @@ type Props = {
   onNavigate?: (section: Section, target?: string, replace?: boolean) => void
 }
 const directories = {
-  assets: { label: '单 PSM 环境', search: '搜索 PSM' },
-  templates: { label: '多 PSM 环境', search: '搜索名称、ID、PSM 或用途' },
-  instances: { label: '实例列表', search: '搜索实例 ID 或创建者' },
+  assets: { label: '默认配置', search: '搜索 PSM' },
+  templates: { label: '业务环境', search: '搜索名称、ID、PSM 或用途' },
+  instances: { label: '实例列表', search: '搜索实例 ID、来源或创建者' },
 } as const
 type DirectoryView = { query: string; scope: string; filter: string; page: number; pageSize: number }
 const initialDirectoryView: DirectoryView = { query: '', scope: 'all', filter: 'all', page: 1, pageSize: 10 }
 const listFilters = { psm: statusOptions, instance: instanceFilters, template: statusOptions }
+const listStorage = 'sandbox.bits.v2.review.'
+function savedScope(owner: string) {
+  try {
+    const value = sessionStorage.getItem(listStorage + 'scope.' + owner)
+    if (value === 'favorites' || value === 'managed') return value
+  } catch { /* Browser storage is optional. */ }
+  return 'all'
+}
 function savedListView(owner: string, kind: keyof typeof listFilters): DirectoryView {
   try {
-    const saved = JSON.parse(sessionStorage.getItem('sandbox.bits.review.' + kind + '-list.' + owner) ?? 'null')
+    const saved = JSON.parse(sessionStorage.getItem(listStorage + kind + '-list.' + owner) ?? 'null')
     const filters = listFilters[kind]
     const raw = saved?.filter
     const mapped = kind === 'instance' ? instanceFilterValue(raw)
@@ -76,6 +85,7 @@ function savedListView(owner: string, kind: keyof typeof listFilters): Directory
 }
 export default function Platform({ internalPreview, section: routeSection, onSection, target, onTarget, onNavigate, onStart, onResume }: Props) {
   const state = useDemo(),
+    [scopes, setScopes] = useState<Record<string, string>>({}),
     [listViews, setListViews] = useState<Record<string, DirectoryView>>({}),
     [creating, setCreating] = useState<'assets' | 'templates'>(),
     [preheat, setPreheat] = useState<'assets' | 'templates'>(),
@@ -121,17 +131,24 @@ export default function Platform({ internalPreview, section: routeSection, onSec
   }, [directoryTarget, section, legacyTarget, currentTarget, routeTarget, onNavigate])
   const listKind = section === 'templates' ? 'template' : section === 'instances' ? 'instance' : 'psm'
   const listKey = listKind + '-list.' + state.user
-  const favorites = useFavorites(listKey)
-  // Notification links narrow the existing list without overwriting the user's usual filters.
+  const businessFavorites = useFavorites('template-list.' + state.user)
+  const defaultFavorites = useFavorites('psm-list.' + state.user)
+  const favorites = listKind === 'template' ? businessFavorites : defaultFavorites
+  // The top-level scope applies to all three directories. A notification is a temporary scope.
   const viewKey = results ? listKey + '.' + results.id : listKey
-  const savedView = listViews[viewKey] ?? (results ? { ...initialDirectoryView, scope: 'batch' } : savedListView(state.user, listKind))
+  const scope = results ? 'batch' : scopes[state.user] ?? savedScope(state.user)
+  const viewState = listViews[viewKey] ?? (results ? initialDirectoryView : savedListView(state.user, listKind))
+  const savedView = scope === viewState.scope ? viewState : { ...viewState, scope, page: 1 }
   function changeListView(view: DirectoryView) {
     const inBatch = results && view.scope === 'batch'
     setListViews(previous => ({ ...previous, [inBatch ? viewKey : listKey]: view }))
     if (inBatch) return
     if (results) nav('assets', undefined, true)
-    try { sessionStorage.setItem('sandbox.bits.review.' + listKey, JSON.stringify(view)) }
-    catch { /* Keep the in-memory selection when storage is unavailable. */ }
+    if (scope !== view.scope) setScopes(previous => ({ ...previous, [state.user]: view.scope }))
+    try {
+      sessionStorage.setItem(listStorage + listKey, JSON.stringify(view))
+      sessionStorage.setItem(listStorage + 'scope.' + state.user, view.scope)
+    } catch { /* Keep the in-memory selection when storage is unavailable. */ }
   }
   const nav = (s: Section, t?: string, replace = false) => {
     setToast('')
@@ -214,21 +231,33 @@ export default function Platform({ internalPreview, section: routeSection, onSec
   function list() {
     const q = savedView.query.trim().toLowerCase()
     const matches = (value: string) => value.toLowerCase().includes(q)
-    const { scope } = savedView
     const batchPsms = results && new Set(results.items.map(item => item.psm))
-    const inScope = (id: string, managed: boolean) =>
-      scope === 'batch' ? batchPsms?.has(id) : scope === 'favorites' ? favorites.ids.has(id) : scope === 'managed' ? managed : true
-    const assets = assetRows.filter(({ item, analysisStatus }) =>
-      inScope(item.psm, item.createdBy === state.user) &&
-      (savedView.filter === 'all' || singleFilter(item,analysisStatus) === savedView.filter) && matches(item.psm),
-    )
-    const templates = allTemplates
-      .filter(item => templateServices(item).length > 1 && inScope(item.id, item.owner === state.user) &&
-        (savedView.filter==='all' || savedView.filter===envStatus(item)) &&
-        (matches(item.name) || matches(item.id) || matches(item.definition?.description ?? "") || templateServices(item).some(ref => matches(ref.psm))))
+    const scopedDefaults = assetRows.filter(({ item }) =>
+      scope === 'batch' ? batchPsms?.has(item.psm)
+        : scope === 'favorites' ? defaultFavorites.ids.has(item.psm)
+          : scope === 'managed' ? item.createdBy === state.user : true)
+    const scopedBusiness = allTemplates.filter(item =>
+      scope === 'favorites' ? businessFavorites.ids.has(item.id)
+        : scope === 'managed' ? item.owner === state.user : true)
+    const assets = scopedDefaults.filter(({ item, analysisStatus }) =>
+      (savedView.filter === 'all' || singleFilter(item, analysisStatus) === savedView.filter) && matches(item.psm))
+    const templates = scopedBusiness
+      .filter(item => templateServices(item).length > 0 &&
+        (savedView.filter === 'all' || savedView.filter === envStatus(item)) &&
+        (matches(item.name) || matches(item.id) || matches(item.definition?.description ?? '') ||
+          templateServices(item).some(ref => matches(ref.psm))))
       .sort((a, b) => updatedTime(b) - updatedTime(a))
+    // Scope instances by their source, not by the identity of the person who ran them.
+    const defaultIds = new Set(scopedDefaults.map(row => row.item.psm))
+    const businessIds = new Set(scopedBusiness.map(item => item.id))
     const filteredInstances = directory === 'instances'
-      ? filterRuntimeInstances(instances, savedView.query, savedView.filter)
+      ? filterRuntimeInstances(instances, '', savedView.filter).filter(({ id, owner, source }) => {
+          const match = !q || [id, owner, source.label, source.templateId, ...source.psms]
+            .some(value => value && matches(value))
+          if (!match || scope === 'all') return match
+          if (source.templateId) return businessIds.has(source.templateId)
+          return usesDefaultConfig(source) && source.psms.some(psm => defaultIds.has(psm))
+        })
       : []
     const count =
       directory === 'assets'
@@ -243,41 +272,33 @@ export default function Platform({ internalPreview, section: routeSection, onSec
     return (
       <>
         <SkillHub key={state.user} notify={notify} onStart={onStart} />
-        <div className="pf-section-bar">
-          <div role="tablist" aria-label="环境类型">
-            {(['templates', 'assets', 'instances'] as const).map((s) => {
-              const { label } = directories[s]
-              return (
-                <button
-                  role="tab"
-                  aria-selected={s === directory}
-                  className={s === directory ? 'selected' : ''}
-                  key={s}
-                  onClick={() => nav(s)}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        <section className="pf-list">
+        <AssetFilter scope={scope} onChange={next => {
+          if (next !== scope) changeListView({ ...savedView, scope: next, page: 1 })
+        }} />
+        <section className="pf-list pf-directory" id="env-directory" role="tabpanel" aria-labelledby={'env-scope-' + scope}>
           <div className="pf-toolbar">
+            <div className="env-kind" role="group" aria-label="查看内容">
+              {(['templates', 'assets', 'instances'] as const).map(s => (
+                <button key={s} type="button" aria-pressed={s === directory}
+                  onClick={() => { if (s !== directory) nav(s) }}>
+                  {directories[s].label}
+                </button>
+              ))}
+            </div>
             <SearchBox value={savedView.query}
               setValue={value => changeListView({ ...savedView, page: 1, query: value })}
               placeholder={directories[directory].search} />
-            {directory === 'instances'
-              ? <Select label="按状态筛选" value={savedView.filter}
-                  onChange={filter => changeListView({ ...savedView, page: 1, filter })}
-                  options={instanceFilters} renderOption={statusFilterOption} />
-              : <AssetFilter key={listKey}
-                  scope={scope} filter={savedView.filter}
-                  onChange={(scope, filter) => changeListView({ ...savedView, page: 1, scope, filter })} />}
-            {directory !== 'instances' && (
+            <Select key={listKey} label="按状态筛选" value={savedView.filter}
+              onChange={filter => changeListView({ ...savedView, page: 1, filter })}
+              options={listFilters[listKind]} renderOption={directory === 'instances' ? statusFilterOption : undefined} />
+            {directory === 'instances' ? (
+              scope !== 'all' && <span className="env-instance-range">
+                {scope === 'favorites' ? '来自我收藏的环境或配置' : '来自我创建的环境或配置'}
+              </span>
+            ) : (
               <button type="button" className="pf-btn primary pf-create-action" aria-haspopup="dialog"
                 onClick={() => setCreating(directory)}>
-                <Plus size={15} aria-hidden="true" />
-                {directory === 'templates' ? '创建多 PSM 环境' : '创建单 PSM 环境'}
+                {directory === 'templates' ? <><Plus size={15} aria-hidden="true" />创建业务环境</> : '预热 PSM'}
               </button>
             )}
           </div>
@@ -288,23 +309,26 @@ export default function Platform({ internalPreview, section: routeSection, onSec
                 open={(row) => nav('assets', row.item.psm + (results ? '?' + new URLSearchParams({ batch: results.id }) : ''))}
               />
             ) : directory === 'templates' ? (
-              <TemplateTable rows={templates.slice(offset, offset + pageSize)} open={(id) => nav('templates', id)} />
+              <TemplateTable query={q} rows={templates.slice(offset, offset + pageSize)} open={(id) => nav('templates', id)} />
             ) : (
               <InstanceList
                 rows={filteredInstances.slice(offset, offset + pageSize)}
-                filtered={!!q || savedView.filter !== 'all'}
+                query={q}
+                preferred={scope === 'all' ? undefined : defaultIds}
+                filtered={!!q || savedView.filter !== 'all' || scope !== 'all'}
               />
             )}
             {!count && directory !== 'instances' && (
               <Empty title={q || savedView.filter !== 'all' ? '暂无匹配结果'
-                : (scope === 'favorites' ? '暂无收藏的' : scope === 'managed' ? '暂无管理的' : '暂无') +
-                  (directory === 'templates' ? '多 PSM 环境' : ' 单 PSM 环境')} />
+                : (scope === 'favorites' ? '暂无收藏的' : scope === 'managed' ? '暂无我创建的' : '暂无') +
+                  directories[directory].label}
+                detail={!q && savedView.filter === 'all' && scope === 'favorites' ? '在「全部」中点击星标即可收藏。' : undefined} />
             )}
           </div>
           <footer className="pf-table-foot">
             <span>
               共 {count}{' '}
-              {directory === 'instances' ? '个实例' : '个环境'}
+              {directory === 'instances' ? '个实例' : directory === 'templates' ? '个环境' : '份配置'}
             </span>
             <DirectoryPagination page={page} pages={pages} pageSize={pageSize}
               onPage={page => changeListView({ ...savedView, page })}
@@ -363,7 +387,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
         requestAccess={() => showAccessPage(true)}
         onRetry={() => setPreheat('assets')}
         close={sourceTemplate ? () => nav('templates', templateTarget(sourceTemplate.id, view)) : returnToInstance ?? returnToBatch ?? close}
-        backLabel={sourceTemplate ? '返回环境 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : '单 PSM 环境'}
+        backLabel={sourceTemplate ? '返回环境 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : '默认配置'}
         notify={notify}
       />
     )
@@ -372,9 +396,15 @@ export default function Platform({ internalPreview, section: routeSection, onSec
       <EnvironmentDetail
         key={state.user + '/' + template.id}
         obj={template}
+        onStart={onStart}
+        onCreated={id => {
+          changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
+          nav('templates', id)
+          setPreheat('templates')
+        }}
         onAccess={psm=>nav('assets',psm+'?request=access&template='+template.id)}
         close={returnToInstance ?? close}
-        backLabel={returnToInstance ? '返回实例' : '多 PSM 环境'}
+        backLabel={returnToInstance ? '返回实例' : '业务环境'}
         notify={notify}
       />
     )
@@ -398,7 +428,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
         <TemplateCreate key={state.user} state={state} close={() => setCreating(undefined)}
           onCreated={(id, submitted) => {
             setCreating(undefined)
-            changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
+            if (submitted) changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
             nav('templates', id)
             if (submitted) setPreheat('templates')
           }} />
@@ -428,7 +458,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
           }
         >
           {preheat==='templates'
-            ? '将一起分析这些服务的依赖、数据和流量规则，并验证环境能否启动。分析耗时较长，可以离开页面，完成后会通过飞书通知你。'
+            ? '正在分析服务依赖、数据和流量规则，并检查环境能否启动。分析耗时较长，可先离开页面，完成后会通过飞书通知你。'
             : 'PSM 预热时间比较长，后续会通过飞书通知结果。'}
         </PlatformDialog>
       )}
