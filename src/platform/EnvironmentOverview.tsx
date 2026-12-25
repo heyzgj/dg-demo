@@ -1,101 +1,247 @@
-import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, FileText } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Ban,
+  Box,
+  ChevronDown,
+  Database,
+  FileText,
+  Globe,
+  Layers3,
+  Server,
+  Settings2,
+  Shield,
+  Waypoints,
+} from 'lucide-react'
 import type { EnvFile } from '../environment'
 import { environmentMap, groupedNodes, treatment, type MapItem, type MapNode } from './environmentMap'
-import { Select, StatusIndicator, type StatusTone } from './ui'
+import { Select } from './ui'
 import './environmentOverview.css'
 
 type Props = {
   psms: string[]
   files: EnvFile[]
   onFile: (path: string) => void
+  toolbar?: HTMLElement | null
 }
 
 const scopeOf = (item: MapItem) => item.psm + '/' + item.cluster
 const basename = (path: string) => path.split('/').at(-1)
 const folder = (path: string) => path.slice(0, path.lastIndexOf('/'))
-const routeOrder = ['local', 'mock', 'passthrough', 'reject', 'other', 'fallback'] as const
-const tones: Record<string, StatusTone> = { Mock: 'active', 透传: 'success', 拒绝: 'error' }
 
-// A component with initial data opens that data. The declaration itself is the
-// source only for a component with no data reference, never for a missing file.
+// Keep service names copyable, with natural line breaks between segments.
+function displayName(name: string) {
+  return name.length > 20
+    ? name.split(/(?<=[._])/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]))
+    : name
+}
+
 function sourcePaths(node: MapNode) {
   const refs = node.items.flatMap((item) => (item.source?.length ? item.source : [item.file]))
   return [...new Set(refs.filter(Boolean))]
 }
 
-function Summary({ item, count }: { item: MapItem; count: number }) {
-  const { name, section, type, description } = item
-  if (section === 'service')
-    return (
-      <>
-        <b>{name}</b>
-        {description && <small>{description}</small>}
-        {item.cluster !== 'default' && <small>{item.cluster}</small>}
-      </>
+type Side = 'component' | 'service' | 'policy'
+type Vertex = {
+  id: number
+  side: Side
+  node: MapNode
+  owners: number[]
+  sources: string[]
+}
+type Lane = { service: Vertex; component: Vertex[]; policy: Vertex[] }
+
+// Each service owns its declared components and its traffic file. The links
+// express configuration scope, not observed requests between deployed services.
+function relationships(items: MapItem[], compact: boolean) {
+  const endpoints = items.filter((item) => item.section === 'service')
+  const index = new Map(endpoints.map((item, i) => [scopeOf(item), i]))
+  const vertices: Vertex[] = []
+  function add(node: MapNode, side: Side) {
+    const owners = [
+      ...new Set(node.items.map((item) => index.get(scopeOf(item))).filter((i) => i !== undefined)),
+    ]
+    const vertex = { id: vertices.length, side, node, owners, sources: sourcePaths(node) }
+    vertices.push(vertex)
+    return vertex
+  }
+  const lanes: Lane[] = endpoints.map((item) => ({
+    service: add({ key: scopeOf(item), items: [item] }, 'service'),
+    component: [],
+    policy: [],
+  }))
+  // Only fold a host fallback if the same service, cluster and protocol already
+  // have a wildcard covering it with the same action. Keep all exceptions.
+  const defaults = items.filter((item) => item.section === 'fallback' && item.wildcard)
+  const visible = items.filter((item) => {
+    if (item.section === 'service') return false
+    if (item.section !== 'fallback' || item.wildcard) return true
+    return !defaults.some(
+      (rule) =>
+        scopeOf(rule) === scopeOf(item) &&
+        rule.file === item.file &&
+        rule.type === item.type &&
+        rule.raw === item.raw,
     )
-  if (section === 'component')
-    return (
-      <>
-        <span className="eo-type">{type}</span>
-        <b>{name}</b>
-        <small>
-          {count > 1
-            ? count + ' 个来源'
-            : description || (item.source?.length ? basename(item.source[0]) : '—')}
-        </small>
-      </>
-    )
-  const fallback = section === 'fallback'
-  const action = fallback ? description : treatment[section]
+  })
+  const order = (item: MapItem) => (item.section === 'fallback' ? 2 : item.ingress ? 0 : 1)
+  // Without connecting lines, a shared rule must appear under each owner.
+  const nodes = compact
+    ? endpoints.flatMap((service) =>
+        groupedNodes(visible.filter((item) => scopeOf(item) === scopeOf(service))),
+      )
+    : groupedNodes(visible)
+  for (const node of nodes.sort((a, b) => order(a.items[0]) - order(b.items[0]))) {
+    const side = node.items[0].section === 'component' ? 'component' : 'policy'
+    const v = add(node, side)
+    if (!v.owners.length) continue
+    // Place shared resources near the middle of their related services.
+    const lane = v.owners[Math.floor(v.owners.length / 2)]
+    lanes[lane][side].push(v)
+  }
+  return { lanes, vertices }
+}
+
+function ComponentLabel({ item, count }: { item: MapItem; count: number }) {
+  const type = item.type
+  const Icon = type === 'TCC' ? Settings2 : /MQ$/.test(type) ? Layers3 : Database
+  const source =
+    count > 1 ? count + ' 个来源' : item.description || (item.source?.length ? basename(item.source[0]) : '')
   return (
     <>
-      <StatusIndicator label={action} tone={tones[action] ?? 'neutral'} />
-      <span className="eo-target">
-        <b>{name}</b>
-        <small>
-          {type} · {fallback ? '未命中规则时' : description}
-        </small>
+      <span className="eo-icon" data-type={type}>
+        <Icon size={17} aria-hidden />
       </span>
-      {count > 1 && <small>{count} 个来源</small>}
+      <span className="eo-copy">
+        <b>{displayName(item.name)}</b>
+        <small>{source ? type + ' · ' + source : type}</small>
+      </span>
     </>
   )
 }
 
-function Entry({ node, paths, onFile }: { node: MapNode; paths: Set<string>; onFile: Props['onFile'] }) {
-  const [open, setOpen] = useState(false)
-  const sources = sourcePaths(node)
-  const item = node.items[0]
-  const summary = <Summary item={item} count={sources.length} />
-  if (sources.length <= 1) {
-    const file = sources[0]
-    if (!paths.has(file))
-      return (
-        <div className="eo-row">
-          {summary}
-          <small>文件不可用</small>
-        </div>
-      )
-    return (
-      <button type="button" className="eo-row" title={file} onClick={() => onFile(file)}>
-        {summary}
-        <ChevronRight size={14} aria-hidden />
-      </button>
-    )
-  }
-  const sameFolder = sources.every((path) => folder(path) === folder(sources[0]))
+function PolicyLabel({ item, count }: { item: MapItem; count: number }) {
+  if (item.section === 'service' || item.section === 'component') return null
+  const fallback = item.section === 'fallback'
+  const label = fallback
+    ? item.description
+    : item.ingress
+      ? '入站'
+      : treatment[item.section as keyof typeof treatment]
+  const title = fallback && item.wildcard ? '所有目标' : item.name
+  const request = fallback
+    ? '未命中规则时'
+    : item.ingress
+      ? item.description.split(' → ')[0]
+      : item.description
+  const Icon = fallback
+    ? Shield
+    : item.ingress
+      ? ArrowDownLeft
+      : item.section === 'passthrough'
+        ? ArrowUpRight
+        : item.section === 'reject'
+          ? Ban
+          : item.section === 'mock'
+            ? Layers3
+            : Globe
   return (
     <>
-      <button type="button" className="eo-row" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {summary}
-        <ChevronDown size={14} aria-hidden />
-      </button>
-      {open && (
+      <span className="eo-copy">
+        <b>{displayName(title)}</b>
+        <small>
+          {item.type}
+          {request && ' · ' + request}
+          {item.ingress && item.destination && ' → ' + item.destination}
+          {item.status && ' · ' + item.status}
+          {count > 1 && ' · ' + count + ' 个来源'}
+        </small>
+      </span>
+      <span className="eo-policy" data-action={fallback ? 'fallback' : item.section}>
+        <Icon size={13} aria-hidden />
+        {label}
+      </span>
+    </>
+  )
+}
+
+function Node({
+  vertex,
+  paths,
+  onFile,
+  hot,
+  focus,
+  owners,
+}: {
+  vertex: Vertex
+  paths: Set<string>
+  onFile: Props['onFile']
+  hot: boolean
+  focus: (id: number | null) => void
+  owners: string[]
+}) {
+  const [open, setOpen] = useState(false)
+  const { node, side, id, sources } = vertex
+  const item = node.items[0]
+  const multi = sources.length > 1
+  const available = multi || paths.has(sources[0])
+  const label =
+    side === 'service' ? (
+      <>
+        <span className="eo-icon">
+          <Server size={18} aria-hidden />
+        </span>
+        <span className="eo-copy">
+          <b>{displayName(item.name)}</b>
+          <small>
+            {(item.description ? '' : item.type + ' · ') + item.cluster + ' 集群'}
+            {item.description && ' · ' + item.description}
+          </small>
+        </span>
+      </>
+    ) : side === 'component' ? (
+      <ComponentLabel item={item} count={sources.length} />
+    ) : (
+      <PolicyLabel item={item} count={sources.length} />
+    )
+  const sameFolder = sources.every((path) => folder(path) === folder(sources[0]))
+  return (
+    <div
+      className="eo-node"
+      data-side={side}
+      data-hot={hot || undefined}
+      onMouseEnter={() => focus(id)}
+      onMouseLeave={() => focus(null)}
+      onFocus={() => focus(id)}
+      onBlur={() => focus(null)}
+    >
+      {available ? (
+        <button
+          type="button"
+          className="eo-row"
+          data-vertex={id}
+          aria-expanded={multi ? open : undefined}
+          aria-description={side === 'service' ? '打开服务配置' : '关联服务 ' + owners.join('、')}
+          title={multi ? undefined : sources[0]}
+          onClick={() => (multi ? setOpen(!open) : onFile(sources[0]))}
+        >
+          {label}
+          {multi && <ChevronDown size={14} aria-hidden className="eo-caret" />}
+        </button>
+      ) : (
+        <div className="eo-row" data-vertex={id}>
+          {label}
+          <small>文件不可用</small>
+        </div>
+      )}
+      {multi && open && (
         <div className="eo-files" role="group" aria-label={item.name + ' 的配置来源'}>
           {sources.map((path) =>
             paths.has(path) ? (
               <button key={path} type="button" title={path} onClick={() => onFile(path)}>
-                <FileText size={14} aria-hidden />
+                <FileText size={13} aria-hidden />
                 {sameFolder ? basename(path) : path}
               </button>
             ) : (
@@ -104,70 +250,191 @@ function Entry({ node, paths, onFile }: { node: MapNode; paths: Set<string>; onF
           )}
         </div>
       )}
-    </>
+    </div>
   )
 }
 
-export function EnvironmentOverview({ psms, files, onFile }: Props) {
+type Edge = { from: number; to: number; d: string; x: number; y: number; endX: number; endY: number }
+function useLinks(vertices: Vertex[], setCompact: (compact: boolean) => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState<Edge[]>([])
+  useLayoutEffect(() => {
+    const map = ref.current!
+    const svg = map.querySelector('svg.eo-links')!
+    const rows = Array.from(map.querySelectorAll<HTMLElement>('[data-vertex]'))
+    function measure() {
+      const frame = map.getBoundingClientRect()
+      if (!frame.width) return
+      const compact = getComputedStyle(svg).display === 'none'
+      setCompact(compact)
+      if (compact) {
+        setEdges((current) => (current.length ? [] : current))
+        return
+      }
+      const boxes = new Map(rows.map((row) => [Number(row.dataset.vertex), row.getBoundingClientRect()]))
+      const links: Edge[] = []
+      for (const v of vertices) {
+        if (v.side === 'service') continue
+        const other = boxes.get(v.id)
+        if (!other) continue
+        for (const owner of v.owners) {
+          const service = boxes.get(owner)
+          if (!service) continue
+          const left = v.side === 'component'
+          const x = (left ? service.left : service.right) - frame.left
+          const y = service.top + service.height / 2 - frame.top
+          const endX = (left ? other.right : other.left) - frame.left
+          const endY = other.top + other.height / 2 - frame.top
+          if (left ? x <= endX : x >= endX) continue
+          const dx = (endX - x) * 0.56
+          const d = `M${x} ${y} C${x + dx} ${y} ${endX - dx} ${endY} ${endX} ${endY}`
+          links.push({ from: owner, to: v.id, d, x, y, endX, endY })
+        }
+      }
+      setEdges(links)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(map)
+    for (const row of rows) observer.observe(row.parentElement!)
+    measure()
+    return () => observer.disconnect()
+  }, [vertices, setCompact])
+  return { ref, edges }
+}
+
+function Diagram({
+  items,
+  paths,
+  onFile,
+}: {
+  items: MapItem[]
+  paths: Set<string>
+  onFile: Props['onFile']
+}) {
+  const [compact, setCompact] = useState(false)
+  const { lanes, vertices } = useMemo(() => relationships(items, compact), [items, compact])
+  const { ref, edges } = useLinks(vertices, setCompact)
+  const [focus, setFocus] = useState<number | null>(null)
+  const active = focus === null || compact ? undefined : vertices[focus]
+  const lit = new Set<number>(active ? [active.id, ...active.owners] : [])
+  if (active?.side === 'service') for (const v of vertices) if (v.owners.includes(active.id)) lit.add(v.id)
+  const components = vertices.filter((v) => v.side === 'component')
+  const policies = vertices.filter((v) => v.side === 'policy')
+  function render(v: Vertex) {
+    return (
+      <Node
+        key={v.node.key}
+        vertex={v}
+        paths={paths}
+        onFile={onFile}
+        hot={lit.has(v.id)}
+        focus={setFocus}
+        owners={v.owners.map((i) => lanes[i].service.node.items[0].psm)}
+      />
+    )
+  }
+  function heading(icon: ReactNode, name: string, total: number) {
+    return (
+      <h3>
+        {icon}
+        {name}
+        <span>{total}</span>
+      </h3>
+    )
+  }
+  return (
+    <div
+      className="eo-map"
+      data-focus={active ? true : undefined}
+      data-components={!!components.length}
+      data-policies={!!policies.length}
+    >
+      <div className="eo-head">
+        {!!components.length &&
+          heading(<Database size={15} aria-hidden />, '组件与初始数据', components.length)}
+        {heading(<Box size={16} aria-hidden />, '沙箱内服务', lanes.length)}
+        {!!policies.length && heading(<Waypoints size={16} aria-hidden />, '流量规则', policies.length)}
+      </div>
+      <div className="eo-graph" ref={ref}>
+        <svg aria-hidden="true" className="eo-links">
+          {edges.map(({ from, to, d, x, y, endX, endY }) => (
+            <g key={from + '-' + to} data-lit={(lit.has(from) && lit.has(to)) || undefined}>
+              <path d={d} />
+              <circle cx={x} cy={y} r={2.8} />
+              <circle cx={endX} cy={endY} r={2.4} />
+            </g>
+          ))}
+        </svg>
+        {lanes.map((lane) => (
+          <section
+            className="eo-lane"
+            aria-label={lane.service.node.items[0].name}
+            key={lane.service.node.key}
+          >
+            {!!components.length && (
+              <div className="eo-stack eo-components">
+                {!!lane.component.length && <h4>组件与初始数据</h4>}
+                {lane.component.map(render)}
+              </div>
+            )}
+            <div className="eo-anchor">{render(lane.service)}</div>
+            {!!policies.length && (
+              <div className="eo-stack eo-policies">
+                {!!lane.policy.length && <h4>流量规则</h4>}
+                {lane.policy.map(render)}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+      {(!policies.length || !components.length) && (
+        <div className="eo-empty">
+          {!components.length && '未声明依赖组件'}
+          {!components.length && !policies.length && ' · '}
+          {!policies.length && '未配置流量规则'}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function EnvironmentOverview({ psms, files, onFile, toolbar }: Props) {
   const [filter, setFilter] = useState('')
   const items = useMemo(() => environmentMap(psms, files), [psms, files])
-  const paths = new Set(files.map((file) => file.path))
+  const paths = useMemo(() => new Set(files.map((file) => file.path)), [files])
   const services = items.filter((item) => item.section === 'service')
-  if (!services.length || !files.length) return <p className="pf-help">暂无环境配置</p>
   const clusters = psms.length === 1
   const scope = services.some((item) => scopeOf(item) === filter)
     ? filter
-    : clusters
+    : clusters && services.length
       ? scopeOf(services[0])
       : ''
-  const nodes = groupedNodes(scope ? items.filter((item) => scopeOf(item) === scope) : items)
-  const bySection = (section: MapItem['section']) => nodes.filter((node) => node.items[0].section === section)
-  const render = (title: string, rows: MapNode[], empty?: string) => (
-    <section aria-label={title}>
-      <h3>
-        {title}
-        <span>{rows.length}</span>
-      </h3>
-      {rows.length ? (
-        <ul>
-          {rows.map((node) => (
-            <li key={node.key}>
-              <Entry node={node} paths={paths} onFile={onFile} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="pf-help">{empty}</p>
-      )}
-    </section>
+  const visible = useMemo(
+    () => (scope ? items.filter((item) => scopeOf(item) === scope) : items),
+    [items, scope],
   )
-
+  if (!services.length || !files.length) return <p className="pf-help">暂无环境配置</p>
+  const picker = services.length > 1 && (
+    <div className="eo-filter">
+      {clusters && <span>集群</span>}
+      <Select
+        label={clusters ? '选择集群' : '按服务查看'}
+        value={scope}
+        onChange={setFilter}
+        options={[
+          ...(clusters ? [] : [['', '全部服务'] as [string, string]]),
+          ...services.map((item): [string, string] => [
+            scopeOf(item),
+            clusters ? item.cluster : item.psm + (item.cluster !== 'default' ? ' / ' + item.cluster : ''),
+          ]),
+        ]}
+      />
+    </div>
+  )
   return (
     <div className="eo">
-      {services.length > 1 && (
-        <div className="eo-filter">
-          {clusters && <span>集群</span>}
-          <Select
-            label={clusters ? '选择集群' : '按服务查看'}
-            value={scope}
-            onChange={setFilter}
-            options={[
-              ...(clusters ? [] : [['', '全部服务'] as [string, string]]),
-              ...services.map((item): [string, string] => [
-                scopeOf(item),
-                clusters ? item.cluster : item.psm + (item.cluster !== 'default' ? ' / ' + item.cluster : ''),
-              ]),
-            ]}
-          />
-        </div>
-      )}
-      <div className="eo-layout" key={scope}>
-        <div>
-          {render('TCE 服务', bySection('service'))}
-          {render('组件与初始数据', bySection('component'), '暂无组件')}
-        </div>
-        {render('流量规则', routeOrder.flatMap(bySection), '暂无流量规则')}
-      </div>
+      {toolbar ? createPortal(picker, toolbar) : picker}
+      <Diagram key={scope} items={visible} paths={paths} onFile={onFile} />
     </div>
   )
 }

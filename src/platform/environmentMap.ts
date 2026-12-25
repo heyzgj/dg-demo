@@ -10,6 +10,9 @@ export type MapItem = {
   name: string
   type: string
   description: string
+  ingress?: boolean
+  destination?: string
+  wildcard?: boolean
   rule?: string
   response?: string
   status?: string
@@ -87,7 +90,8 @@ type Origin = Pick<MapItem, 'psm' | 'cluster' | 'file'>
 function traffic(doc: Fields, origin: Origin, result: MapItem[]) {
   const groups = object(object(doc.mockrule).data)
   function addRules(target: string, type: string, group: Fields) {
-    const name = target === '*' ? '所有目标' : target
+    const wildcard = target === '*'
+    const name = wildcard ? '所有目标' : target
     for (const rule of items(group.rules)) {
       const section = treatmentFor(str(rule.action))
       const request =
@@ -97,6 +101,7 @@ function traffic(doc: Fields, origin: Origin, result: MapItem[]) {
       result.push({
         ...origin,
         name,
+        wildcard,
         type,
         section,
         description: request || str(rule.action),
@@ -113,6 +118,7 @@ function traffic(doc: Fields, origin: Origin, result: MapItem[]) {
         ...origin,
         section: 'fallback',
         name,
+        wildcard,
         type,
         raw: format(fallback),
         description: treatmentFor(action) === 'other' ? action : treatment[treatmentFor(action)],
@@ -145,6 +151,9 @@ function traffic(doc: Fields, origin: Origin, result: MapItem[]) {
     result.push({
       ...origin,
       section: 'local',
+      ingress: true,
+      destination: str(rule.psm) || undefined,
+      wildcard: rule.domain === '*',
       name: str(rule.domain) || '入站路由',
       type: 'HTTP',
       description: [rule.path, rule.psm].filter(Boolean).join(' → '),
@@ -189,6 +198,7 @@ function readDirectory(psm: string, cluster: string, files: EnvFile[]) {
           result.push({
             ...origin,
             name,
+            wildcard: name === '*',
             section: 'mock',
             type: 'HTTP',
             raw: format(rule),
@@ -243,6 +253,9 @@ export function environmentMap(psms: string[], files: EnvFile[]) {
 export function groupedNodes(list: MapItem[]) {
   const groups = new Map<string, MapNode>()
   for (const item of list) {
+    // A resource can have several data files. Rules also need to agree on
+    // direction, filters and response before sharing a row across services.
+    const traffic = item.section !== 'service' && item.section !== 'component'
     const key = JSON.stringify([
       item.section,
       item.type,
@@ -250,6 +263,9 @@ export function groupedNodes(list: MapItem[]) {
       item.description,
       item.rule,
       item.section === 'service' ? item.cluster : undefined,
+      traffic
+        ? [item.ingress, item.destination, item.wildcard, item.raw, item.status, item.response]
+        : undefined,
     ])
     if (!groups.has(key)) groups.set(key, { key, items: [] })
     groups.get(key)!.items.push(item)

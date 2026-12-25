@@ -63,6 +63,7 @@ export function EnvironmentDetail({
   const [tab, setTab] = useState('环境概览')
   const [dialog, setDialog] = useState(showAnalysis ? '分析记录' : '')
   const [path, setPath] = useState('')
+  const [overviewTools, setOverviewTools] = useState<HTMLDivElement | null>(null)
   const [opened, setOpened] = useState(false)
   const [confirmExit, setConfirmExit] = useState<() => void>()
   const [dirty, setDirty] = useState(false)
@@ -245,10 +246,12 @@ export function EnvironmentDetail({
         <>
           <div className="bd-workbar">
             <DetailTabs label="环境详情" tabs={tabs} active={tab} onChange={select} />
+            <div className="eo-tools" hidden={fileView} ref={setOverviewTools} />
           </div>
           <div role="tabpanel" aria-label={tab}>
             <div hidden={fileView}>
               <EnvironmentOverview
+                toolbar={overviewTools}
                 psms={psms}
                 files={files}
                 onFile={(f) => {

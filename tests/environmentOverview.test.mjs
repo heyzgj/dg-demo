@@ -53,7 +53,8 @@ test('shared component references stay grouped, and missing data never links to 
   }))
   const html = render(psms, shared)
   assert.equal(html.match(/demo.tcc.worker/g)?.length, 1)
-  assert.match(html, /demo.tcc.worker<\/b><small>2 个来源/)
+  assert.match(html, /demo\.tcc\.worker<\/b><small>TCC · 2 个来源/)
+  assert.match(html, /aria-description="关联服务 flux\.ai\.worker、flux\.ai\.router"/)
   const missing = render(
     [psms[0]],
     shared.filter((f) => !f.path.endsWith('tcc.json')),
@@ -61,4 +62,38 @@ test('shared component references stay grouped, and missing data never links to 
   assert.match(missing, /文件不可用/)
   assert.doesNotMatch(missing, /title="[^"]*tcc.json"/)
   assert.doesNotMatch(render(psms, []), /flux.ai|<button/)
+})
+
+test('the overview keeps fallback exceptions and shows the actual ingress target and mock status', () => {
+  const http = {
+    '*': { fallback: { action: 'reject' } },
+    'uniform.test': { fallback: { action: 'reject' } },
+    'exception.test': { fallback: { action: 'passthrough' } },
+    'mock.test': { rules: [{ action: 'mock', http_method: 'GET', path: '/check', status_code: 204 }] },
+  }
+  const config = {
+    mockrule: { data: { http } },
+    ingress_routes: { rules: [{ domain: 'in.test', path: '/orders', psm: 'test.app.orders' }] },
+  }
+  const html = render(
+    ['test.app.gateway'],
+    [{ path: 'test.app.gateway/default/traffic.json', raw: JSON.stringify(config) }],
+  )
+  assert.match(html, /所有目标/)
+  assert.doesNotMatch(html, /uniform\.test/)
+  assert.match(html, /exception\.test.{0,800}透传/)
+  assert.match(html, /HTTP · GET \/check · 204/)
+  assert.match(html, /HTTP · \/orders → test\.app\.orders/)
+  assert.match(html, /入站/)
+})
+test('a wildcard in one service does not suppress a fallback from another service', () => {
+  const files = ['test.app.a', 'test.app.b'].map((owner, i) => ({
+    path: owner + '/default/traffic.json',
+    raw: JSON.stringify({
+      mockrule: { data: { http: { [i ? 'one.test' : '*']: { fallback: { action: 'reject' } } } } },
+    }),
+  }))
+  const html = render(['test.app.a', 'test.app.b'], files)
+  assert.match(html, /aria-description="关联服务 test\.app\.a"[^>]*>[^]*?所有目标/)
+  assert.match(html, /aria-description="关联服务 test\.app\.b"[^>]*>[^]*?one\.test/)
 })
