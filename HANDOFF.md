@@ -1,6 +1,6 @@
 # DevGround 第二版交接
 
-> **接手分支** [feature/environment-v2](https://github.com/heyzgj/dg-demo/tree/feature/environment-v2) · **截图与验收对应的代码** [45d6c50](https://github.com/heyzgj/dg-demo/commit/45d6c5078a0ea24f4e48ef4b674075674b564b24) · **原版** [main](https://github.com/heyzgj/dg-demo/tree/main)
+> **接手分支** [main](https://github.com/heyzgj/dg-demo/tree/main) · **截图与验收对应的代码** [45d6c50](https://github.com/heyzgj/dg-demo/commit/45d6c5078a0ea24f4e48ef4b674075674b564b24) · **原版** [d8ede55](https://github.com/heyzgj/dg-demo/tree/d8ede558e486fd0e1b83689745d0fb02951eeec1)
 >
 > 这是一个可交互的前端原型。目录、分析、审批、飞书通知、Agent 对话、实例、请求和数据库回读均为模拟。可以完全在本地走完主流程，无需登录、模型密钥或安装 Skill。
 
@@ -10,16 +10,16 @@
 
 ## 启动
 
-使用 Node.js 22 或 24 和 npm。交接时用 Node.js 24.18.0、npm 11.16.0 从全新克隆安装并通过验证。默认克隆会落在旧版，请指定分支。
+使用 Node.js 22 或 24 和 npm。交接时用 Node.js 24.18.0、npm 11.16.0 从全新克隆安装并通过验证。默认克隆即可获取第二版。
 
 ```bash
-git clone --branch feature/environment-v2 https://github.com/heyzgj/dg-demo.git
+git clone https://github.com/heyzgj/dg-demo.git
 cd dg-demo
 npm ci
 npm run dev -- --port 4405 --strictPort
 ```
 
-已克隆仓库的同事可先运行 `git status` 检查自己的改动，再执行 `git fetch origin` 和 `git switch feature/environment-v2`。若本地分支尚不存在且有多个远端，使用 `git switch --track origin/feature/environment-v2`。不要覆盖手上的未提交内容。
+已克隆仓库的同事请先运行 `git status`，保存自己的改动后执行 `git switch main` 和 `git pull --ff-only origin main`。若提示分支已分叉，请先核对本地提交。
 
 | 入口 | 用户目标 | 对应对象 |
 | --- | --- | --- |
@@ -204,11 +204,11 @@ npm run preview -- --port 4406 --strictPort
 
 ## 协作与发布
 
-**建议协作方式**　基于 `feature/environment-v2` 新建自己的分支，修改后提 Pull Request 给第二版分支，方便独立评审。`main` 暂留原样。以下示例在按上方命令克隆的仓库中执行，`origin` 指向上游。
+**建议协作方式**　基于 `main` 新建自己的分支，修改后向 `main` 提交 Pull Request。以下示例在按上方命令克隆的仓库中执行，`origin` 指向上游。
 
 ```bash
 git fetch origin
-git switch -c work/first-use origin/feature/environment-v2
+git switch --no-track -c work/first-use origin/main
 # 完成修改后
 npm test
 npm run build
@@ -223,7 +223,7 @@ git remote add fork https://github.com/YOUR_ACCOUNT/dg-demo.git
 git push -u fork HEAD
 ```
 
-发起 PR 时确认目标为 `heyzgj/dg-demo` 的 `feature/environment-v2`。描述改动、复现数据、验收结果及仍为模拟的部分。界面改动附关键状态截图。仓库公开，请勿带入内部会议记录、真实用户信息、访问凭证或生产数据。
+发起 PR 时确认目标为 `heyzgj/dg-demo` 的 `main`。描述改动、复现数据、验收结果及仍为模拟的部分。界面改动附关键状态截图。仓库公开，请勿带入内部会议记录、真实用户信息、访问凭证或生产数据。
 
 **静态发布**　构建产物在 `dist/`，入口文件 `index.html` 内联应用资源。若使用 Cloudflare Pages，构建命令为 `npm run build`，输出目录为 `dist`。发布完整目录以保留 `install.md` 和 [响应头配置](public/_headers)。外部平台项目、部署分支和域名需在发布平台核实，仓库推送与网站发布分别验收。
 

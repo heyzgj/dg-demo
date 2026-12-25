@@ -1,6 +1,6 @@
 # dg-demo · DevGround 第二版
 
-**第一次接手请先读 [项目交接文档](HANDOFF.md)**，里面有启动步骤、14 张实测截图、失败重试、代码入口、产品取舍和待确认事项。当前交接分支为 `feature/environment-v2`，`main` 保留早期版本。
+**第一次接手请先读 [项目交接文档](HANDOFF.md)**，里面有启动步骤、14 张实测截图、失败重试、代码入口、产品取舍和待确认事项。默认分支 `main` 已包含第二版。
 
 从 [Bits 业务环境](http://127.0.0.1:4405/#/bits/templates) 开始，或打开 [Coding Agent](http://127.0.0.1:4405/#/agent)。本地构建后可双击 `dist/index.html` 打开。第二版使用独立的浏览器存储，第一版已有的会话、收藏与环境记录会保留在原处。
 
@@ -14,9 +14,9 @@
 
 ## 提交改动
 
-1. 从 `feature/environment-v2` 新建工作分支。没有写权限时请参考[交接文档中的协作步骤](HANDOFF.md#协作与发布)，从上游获取第二版后再推到自己的 Fork。
+1. 从 `main` 新建工作分支。没有写权限时请参考[交接文档中的协作步骤](HANDOFF.md#协作与发布)，从上游获取第二版后再推到自己的 Fork。
 2. 修改后运行 `npm test` 和 `npm run build`。
-3. 推送自己的工作分支，建议向 `heyzgj/dg-demo` 的 `feature/environment-v2` 发起 Pull Request，写明改动和验证步骤，界面改动附上截图。合入 `main` 的时机另行决定。
+3. 推送自己的工作分支，建议向 `heyzgj/dg-demo` 的 `main` 发起 Pull Request，写明改动和验证步骤，界面改动附上截图。
 
 ## 在 Coding Agent 里看一次交付
 
