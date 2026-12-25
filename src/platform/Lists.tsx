@@ -31,7 +31,6 @@ export function AssetTable({
       <thead>
         <tr>
           <th>PSM</th>
-          <th>配置版本</th>
           <th>状态</th>
           <th>创建者</th>
           <th>更新时间</th>
@@ -49,13 +48,6 @@ export function AssetTable({
               </div>
             </td>
             <td>
-              {row.item.environment?.version
-                ? 'v' + row.item.environment.version
-                : row.item.version && row.item.version !== '—'
-                  ? 'v1'
-                  : '—'}
-            </td>
-            <td>
               <EnvironmentStatus obj={row.item} analysis={row.analysisStatus} />
             </td>
             <td><Creator user={row.item.createdBy} /></td>
@@ -66,15 +58,14 @@ export function AssetTable({
     </table>
   )
 }
-export function ServiceNames({ psms, query, preferred }: {
+function ServiceNames({ psms, query }: {
   psms: string[]
   query: string
-  preferred?: Set<string>
 }) {
   const [expanded, setExpanded] = useState(false)
   if (!psms.length) return <>—</>
   const match = query ? psms.find(psm => psm.toLowerCase().includes(query)) : undefined
-  const first = match ?? psms.find(psm => preferred?.has(psm)) ?? psms[0]
+  const first = match ?? psms[0]
   return (
     <div className="env-psms" title={psms.join('、')}>
       <span>{expanded ? psms.join('、') : first}</span>
@@ -96,7 +87,6 @@ export function TemplateTable({ rows, open, query }: { rows: Template[]; open: (
         <tr>
           <th>环境名称</th>
           <th>包含服务</th>
-          <th>配置版本</th>
           <th>状态</th>
           <th>创建者</th>
           <th>更新时间</th>
@@ -119,7 +109,6 @@ export function TemplateTable({ rows, open, query }: { rows: Template[]; open: (
             <td>
               <ServiceNames psms={members(t)} query={query} />
             </td>
-            <td>{t.environment?.version === 0 ? '—' : 'v' + (t.environment?.version ?? 1)}</td>
             <td>
               <EnvironmentStatus obj={t} />
             </td>

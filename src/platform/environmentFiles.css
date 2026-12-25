@@ -31,7 +31,14 @@
   padding-inline: var(--dialog-inset);
 }
 .env-files .pf-file-reader header code {
+  display: flex;
   margin-inline-end: auto;
+}
+.env-files .env-file-prefix {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 .env-files .pf-file-reader .pf-btn {
   flex: none;
@@ -116,6 +123,9 @@
 .env-files footer [role='status'] {
   color: var(--pf-muted);
 }
+.env-files footer .env-save-success[role='status'] {
+  color: var(--green);
+}
 .env-files footer svg {
   flex: none;
 }
@@ -126,6 +136,7 @@
   .env-files .pf-file-viewer {
     height: clamp(490px, 74dvh, 760px);
   }
+  .env-files .env-file-prefix,
   .env-files .psm-directory h3 {
     display: none;
   }

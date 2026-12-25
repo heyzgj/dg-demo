@@ -31,7 +31,6 @@ type Change = {
 }
 export type Environment = {
   submission?: string
-  source?: { id: string; name: string; version: number }
   version: number
   files: EnvFile[]
   history: Change[]
@@ -49,23 +48,29 @@ export const statusOptions: [string, string][] = [
   ['updating', '更新中'],
   ['failed', '失败'],
 ]
+// In this demo only the creator maintains a business environment. Reading a PSM
+// does not grant permission to publish to the shared default configuration.
+export function canMaintainEnvironment(s: DemoState, obj: EnvObject, user = s.user) {
+  return 'owner' in obj && obj.owner === user && members(obj).every(psm => canViewPsmConfig(s, psm, user))
+}
+
 export function envStatus(obj: EnvObject) {
   const env = obj.environment
   if (env?.job) return env.version ? 'updating' : 'running'
-  if (env?.failure) return 'failed'
+  if (env?.failure && !env.version) return 'failed'
   return 'ready'
 }
 export function singleFilter(asset: Asset, status: AnalysisStatusKind) {
   if (asset.environment?.job || (status === 'in-progress' && asset.version && asset.version !== '—'))
     return 'updating'
-  if (asset.environment?.failure) return 'failed'
+  if (asset.environment?.failure && !asset.environment.version) return 'failed'
   return status === 'in-progress' ? 'running' : status
 }
 export function stageOf(job: Job) {
-  if (job.operation === '修改配置') return job.ticks < 2 ? '检查配置与依赖' : '验证环境启动'
-  if (job.ticks < 2) return '分析服务依赖'
-  if (job.ticks < 4) return '检查共享数据与流量规则'
-  return '验证环境启动'
+  if (job.operation === '修改配置') return '正在检查配置'
+  if (job.ticks < 2) return '正在分析服务依赖'
+  if (job.ticks < 4) return '正在检查共享数据与流量规则'
+  return '正在检查环境配置'
 }
 
 function json(path: string, value: unknown): EnvFile {
@@ -195,7 +200,7 @@ export function initialEnvironment(s: DemoState, obj: EnvObject): Environment {
   }
 }
 
-export function createGroup(s: DemoState, input: TemplateInput, description: string, files?: EnvFile[]) {
+export function createGroup(s: DemoState, input: TemplateInput, description: string) {
   const def = templateFromInput(s, input)
   const psms = def.refs.map((r) => r.psm)
   if (!psms.length) throw Error('请至少选择一个服务。')
@@ -212,7 +217,7 @@ export function createGroup(s: DemoState, input: TemplateInput, description: str
   }
   touchAssetActivity(obj)
   s.templates.unshift(obj)
-  enqueue(s, obj, { operation: '创建环境', owner: s.user, psms, files: files ?? groupFiles(psms), ticks: 0 })
+  enqueue(s, obj, { operation: '创建环境', owner: s.user, psms, files: groupFiles(psms), ticks: 0 })
   return obj.id
 }
 
@@ -220,7 +225,7 @@ function enqueue(s: DemoState, obj: EnvObject, job: Job) {
   const env = (obj.environment ??= initialEnvironment(s, obj))
   if (env.job) throw Error('已有任务进行中。')
   if ('psm' in obj && obj.status === 'analyzing') throw Error('请等待当前分析完成。')
-  if ('visibility' in obj && obj.visibility === 'Private' && obj.owner !== s.user)
+  if ('visibility' in obj && obj.owner !== s.user)
     throw Error('无权修改该环境。')
   if (job.operation !== '创建环境' && members(obj).some((p) => !canViewPsmConfig(s, p)))
     throw Error('请先申请服务的配置和使用权限。')
@@ -425,13 +430,16 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
   const { psms, operation, owner, files } = job
   const denied = psms.find((p) => !canViewPsmConfig(s, p, owner))
   const router = psms.includes('flux.ai.router') && (!members(obj).includes('flux.ai.router') || !env.version)
-  const error = denied
-    ? '缺少 ' + denied + ' 的访问权限，请先申请权限。'
-    : 'psm' in obj && (!assetVersions(obj).some((v) => v.version === obj.version) || job.base !== obj.version)
-      ? '服务配置已更新，请重新加载并检查改动。'
-      : router && !job.retry && !s.assets.some((a) => a.psm === 'flux.ai.router' && a.status === 'ready')
-        ? 'flux.ai.router 缺少启动配置 router_bootstrap。重试时将模拟已补齐。'
-        : checkFiles(job)
+  let error: string | undefined
+  if ('visibility' in obj && obj.owner !== owner)
+    error = '维护权限已变更，未更新配置。'
+  else if (denied)
+    error = '缺少 ' + denied + ' 的访问权限，请先申请权限。'
+  else if ('psm' in obj && (!assetVersions(obj).some((v) => v.version === obj.version) || job.base !== obj.version))
+    error = '服务配置已更新，请重新加载并检查改动。'
+  else if (router && !job.retry && !s.assets.some((a) => a.psm === 'flux.ai.router' && a.status === 'ready'))
+    error = 'flux.ai.router 缺少启动配置 router_bootstrap。请联系服务维护人补齐配置后重新分析。'
+  else error = checkFiles(job)
   const summary =
     operation === '修改配置'
       ? files
@@ -476,9 +484,12 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
     version: error ? undefined : env.version,
   })
   const name = 'psm' in obj ? obj.psm : obj.name
-  const title = error ? operation + '失败' : operation === '环境保鲜'
-    ? '复查通过，沿用 v' + env.version
-    : '配置 v' + env.version + ' 已就绪'
+  const title = error
+    ? (operation === '修改配置' ? '配置检查未通过' : '环境分析失败')
+    : operation === '修改配置' ? '配置已更新' : operation === '环境保鲜' ? '配置检查通过' : '环境已就绪'
+  const detail = error
+    ? error + (env.version ? '原配置仍可用。' : '')
+    : operation === '修改配置' ? '仅对新启动的实例生效。' : psms.length + ' 个 PSM 已完成分析，可以在 Agent 中使用。'
   s.notices.unshift({
     id: 'env-' + ++s.sequence,
     read: false,
@@ -488,7 +499,7 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
       owner,
       name,
       title,
-      detail: error || psms.length + ' 个 PSM 已通过启动检查，可以在 Agent 中使用。',
+      detail,
       path: ('psm' in obj ? 'assets/' : 'templates/') + envId(obj),
     },
   })

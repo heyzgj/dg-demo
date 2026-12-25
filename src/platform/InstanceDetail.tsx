@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeft, Database, RefreshCw, Terminal } from 'lucide-react'
 import { InstanceQuery } from './InstanceQuery'
 import { querySources } from './queryRuntime'
-import { InstanceVerification } from './InstanceVerification'
 import { CopyAction } from './CopyAction'
 import { Creator } from '../Avatar'
 import { reloadDemoSnapshot } from '../engine'
@@ -24,8 +23,6 @@ const tabs = ['资源状态', '配置快照'] as const
 type Patch = Record<string, string | undefined>
 type ChangeView = (patch: Patch, replace?: boolean) => void
 type DetailProps = {
-  onStart?: (prompt: string) => void
-  onResume?: (taskId: string) => void
   state: DemoState
   id: string
   params?: URLSearchParams
@@ -36,7 +33,7 @@ type DetailProps = {
   notify?: Notify
 }
 const clearFilters: Patch = Object.fromEntries(
-  ['object', 'drawer', 'source', 'q', 'kind', 'level', 'logId', 'request', 'requestQ', 'from', 'to'].map(
+  ['check', 'object', 'drawer', 'source', 'q', 'kind', 'level', 'logId', 'request', 'requestQ', 'from', 'to'].map(
     (key) => [key, undefined],
   ),
 )
@@ -124,7 +121,7 @@ function Resources({
   return (
     <>
       {model.failure && <p className="ins-query-error" role="status">
-        {model.statusAction === 'creation' ? '实例启动失败，未执行验证。' : ''}{model.failure}
+        {model.statusAction === 'creation' ? '实例启动失败。' : ''}{model.failure}
       </p>}
       {model.errors?.Resources && (
         <p className="ins-query-error">
@@ -165,8 +162,6 @@ function Resources({
 }
 
 export function InstanceDetail({
-  onStart,
-  onResume,
   state,
   id,
   params = new URLSearchParams(),
@@ -183,7 +178,6 @@ export function InstanceDetail({
   const section = snapshotSection(params.get('tab'))
   const active = section ? '配置快照' : '资源状态'
   const { model, refresh } = useInstance(state, id, active)
-  const origin = state.tasks.find(t => t.owner === state.user && t.id === model?.taskId && t.sandbox?.id === id)
   const canInspect = !!model && canInspectInstance(state, model)
   const resourceQuery = params.get('rq') ?? ''
   const retry = () => {
@@ -258,21 +252,11 @@ export function InstanceDetail({
             </time></dd>
           </div>}
         </dl>
-        {canInspect && <InstanceVerification state={state} model={model} selected={params.get('check')}
-          select={check => change({ check })} notify={inform} onResume={onResume} />}
       </header>
       <div className="bd-workbar">
         <DetailTabs tabs={tabs} active={active} label="实例详情"
           onChange={name => change({ ...clearFilters, tab: name === '配置快照' ? 'Config' : undefined })}
         />
-        {section && canInspect && onStart && !params.get('check') && (
-          <button type="button" className="pf-text-btn" onClick={() => {
-            if (origin && onResume) onResume(origin.id)
-            else onStart('请使用 Sandbox Skill 查看实例 ' + id + '，核对服务、数据和流量配置，先说明影响范围，不修改共享配置。')
-          }}>
-            {origin ? '返回 Agent 会话' : '交给 Agent'}
-          </button>
-        )}
         {!section && <div className="bd-tools">
           {canQuery && <button type="button" className="bd-link ins-query-toggle" aria-expanded={showQuery}
             onClick={() => setShowQuery(open => !open)}>

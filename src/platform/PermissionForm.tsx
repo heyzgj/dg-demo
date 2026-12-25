@@ -25,7 +25,7 @@ export function PermissionForm({
   eligible: boolean
   reviewDescription: string
   onSubmit: () => void
-  onReview: (id: string, decision: 'approved' | 'rejected') => void
+  onReview?: (id: string, decision: 'approved' | 'rejected') => void
   children?: ReactNode
 }) {
   const [error, setError] = useState('')
@@ -75,7 +75,7 @@ export function PermissionForm({
           </button>
         )}
       </section>
-      {request?.status === 'pending' && (
+      {onReview && request?.status === 'pending' && (
         <section className="pf-permission-review">
           <div>
             <ShieldCheck size={18} />

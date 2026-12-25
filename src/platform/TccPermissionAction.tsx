@@ -3,7 +3,17 @@ import { actions } from '../engine'
 import { scopedRequest, tccBlocked } from '../permissions'
 import type { Batch, DemoState } from '../types'
 
-export function TccPermissionAction({ state, batch, psm }: { state: DemoState; batch: Batch; psm: string }) {
+export function TccPermissionAction({
+  state,
+  batch,
+  psm,
+  internalPreview,
+}: {
+  state: DemoState
+  batch: Batch
+  psm: string
+  internalPreview?: boolean
+}) {
   const [error, setError] = useState('')
   const item = batch.items.find((i) => i.psm === psm)
   if (batch.owner !== state.user || !item) return null
@@ -46,7 +56,7 @@ export function TccPermissionAction({ state, batch, psm }: { state: DemoState; b
           {rejected ? '重新申请读取权限' : '申请读取权限'}
         </button>
       )}
-      {pending && (
+      {internalPreview && pending && (
         <div className="pf-actions">
           <button
             type="button"

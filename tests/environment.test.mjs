@@ -120,6 +120,8 @@ test('invalid changes retain the published version and failed draft, then a corr
   assert.throws(() => actions.updateEnvironment(id, 1, { operation: '环境保鲜' }), /进行中/)
   actions.finishEnvironment(id)
   assert.match(env(id).failure.reason, /missing.dat/)
+  assert.equal(model.envStatus(group(id)), 'ready')
+  assert.match(state().notices[0].environment.detail, /原配置仍可用/)
   assert.deepEqual(env(id).failure.draft.files, broken)
   assert.deepEqual(env(id).files, original)
   assert.equal(env(id).version, 1)
@@ -203,7 +205,19 @@ test('a recheck without file changes preserves the version and independent runs'
   assert.equal(env(id).version, 1)
 })
 
-test('single PSM edits apply only to the targeted cluster, preserving identically named files and prior releases', () => {
+test('only the creator with service access may edit the business configuration', () => {
+  const id = create('maintainer')
+  actions.finishEnvironment(id)
+  const before = env(id)
+  const request = { operation: '修改配置', files: before.files.map(f => ({ ...f, raw: f.raw + '\n' })) }
+  assert.equal(model.canMaintainEnvironment(state(), group(id)), true)
+  actions.setUser('业务 POC')
+  assert.equal(model.canMaintainEnvironment(state(), group(id)), false)
+  assert.throws(() => actions.updateEnvironment(id, 1, request), /无权/)
+  assert.deepEqual(env(id), before)
+})
+
+test('Web defaults are read-only. Internal publishing updates only the targeted cluster and preserves prior releases', () => {
   const psm = 'flux.ai.preview'
   const asset = () => model.findEnvironment(state(), psm)
   actions.fastForwardBatch(asset().analysis.batchId)
@@ -211,9 +225,14 @@ test('single PSM edits apply only to the targeted cluster, preserving identicall
   const original = model.initialEnvironment(state(), asset())
   const path = psm + '/cluster-2/data/rds.dat'
   const files = original.files.map(f => f.path === path ? { ...f, raw: f.raw.replace('demo-review', 'demo-edited') } : f)
-  actions.updateEnvironment(psm, original.version, { operation: '修改配置', files })
-  actions.finishEnvironment(psm)
-  const published = asset()
+  const request = { operation: '修改配置', files }
+  assert.equal(model.canMaintainEnvironment(state(), asset()), false)
+  assert.throws(() => actions.updateEnvironment(psm, original.version, request), /默认配置只读/)
+  assert.equal(asset().version, priorVersion)
+  const platform = state()
+  const published = model.findEnvironment(platform, psm)
+  model.updateEnvironment(platform, psm, original.version, request)
+  model.advanceEnvironment(platform, published, true)
   assert.equal(published.environment.version, original.version + 1)
   assert.equal(published.environment.history[0].summary, path)
   assert.ok(published.versions.some(v => v.version === priorVersion))
@@ -275,17 +294,15 @@ test('business creation generates a stable ID, submits once, and does not alter 
   assert.equal(state().templates.length, before.templates.length + 1)
   actions.finishEnvironment(id)
   assert.deepEqual(model.members(group(id)), [worker])
-  const published = env(id)
-  actions.editBusinessInfo(id, req.owner, '新演练', '修改用途')
-  assert.equal(group(id).definition.name,'新演练')
-  assert.deepEqual(env(id),published)
+  assert.equal(group(id).definition.name,req.name)
+  assert.equal(group(id).definition.description,req.description)
   assert.deepEqual(state().assets,before.assets)
   assert.deepEqual(state().batches,before.batches)
   assert.throws(()=>actions.submitBusiness({...req,owner:'RD B'}), /身份/)
   assert.throws(()=>actions.submitBusiness({...req,submission:'other',psms:['flux.ai.restricted_service']}), /权限/)
 })
 
-test('matching PSMs only return visible candidates and a fork uses published data, never instance state', () => {
+test('same services show a visible match, exact duplicates are blocked and new purposes start from scratch', () => {
   const req = { name:'验证 A', description:'请求重放', psms:[worker,delivery], owner:state().user, submission:'A' }
   const {id} = actions.submitBusiness(req)
   actions.finishEnvironment(id)
@@ -293,21 +310,24 @@ test('matching PSMs only return visible candidates and a fork uses published dat
   actions.updateEnvironment(id,1,{operation:'修改配置',files:custom})
   actions.finishEnvironment(id)
   launch(id)
-  const second = {...req,name:'验证 B',psms:[delivery,worker],submission:'B'}
+  const second = {...req,description:'支付联调',psms:[delivery,worker],submission:'B'}
   const before = state()
   assert.deepEqual(actions.submitBusiness(second),{review:[id]})
   assert.equal(state().templates.length, before.templates.length)
-  const reviewed = [id]
-  assert.throws(()=>actions.submitBusiness({...second,reviewed,copy:{id,version:1}}),/更新/)
-  assert.throws(()=>actions.submitBusiness({...req,submission:'again',reviewed}),/同名/)
-  const fork = actions.submitBusiness({...second,reviewed,copy:{id,version:2}}).id
-  actions.finishEnvironment(fork)
-  assert.notEqual(fork,id)
-  assert.deepEqual(env(fork).files,custom)
-  assert.equal(env(fork).source.version,2)
-  assert.equal(group(fork).usages,undefined)
-  assert.equal(env(fork).version,1)
+  const acknowledgedIds = [id]
+  const same = {...second, name:'  验证 A ', description:'请求重放  ', submission:'again'}
+  assert.deepEqual(actions.submitBusiness(same),{review:[id]})
+  assert.throws(()=>actions.submitBusiness({...same,acknowledgedIds}),/同名/)
+  assert.equal(state().templates.length, before.templates.length)
+  const fresh = actions.submitBusiness({...second,acknowledgedIds}).id
+  actions.finishEnvironment(fresh)
+  assert.notEqual(fresh,id)
+  assert.notDeepEqual(env(fresh).files,custom)
+  assert.deepEqual(env(fresh).files,model.groupFiles(second.psms))
+  assert.equal(group(fresh).usages,undefined)
+  assert.equal(env(fresh).version,1)
   assert.equal(env(id).version,2)
+  assert.deepEqual(state().tasks,before.tasks)
   const personal = actions.submitBusiness({...req,submission:'private',psms:[delivery,gateway]}).review
   assert.ok(personal.includes('cache_lab'))
   actions.setUser('RD B')

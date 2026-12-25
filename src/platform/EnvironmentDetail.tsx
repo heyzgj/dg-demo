@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw, Settings2, CopyPlus, Pencil } from 'lucide-react'
+import { useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowLeft, CircleAlert, LoaderCircle } from 'lucide-react'
 import { actions, useDemo } from '../engine'
 import {
+  canMaintainEnvironment,
   envId,
   environmentPrompt,
   initialEnvironment,
@@ -17,37 +18,34 @@ import { FavoriteButton } from './AssetFavorites'
 import { CopyAction } from './CopyAction'
 import { DetailTabs } from './DetailUI'
 import { PlatformDialog } from './PlatformDialog'
-import { TemplateCreate } from './TemplateCreate'
 import { EnvironmentOverview } from './EnvironmentOverview'
 import { EnvironmentFiles } from './EnvironmentFiles'
 import { EnvironmentStatus } from './Lists'
-import { copyValue, type Notify, StatusIndicator } from './ui'
+import { type Notify, StatusIndicator } from './ui'
 import './psmDetail.css'
 import './templateDetail.css'
 
+export type LeaveGuard = (proceed: () => void) => void
+
 type Props = {
+  leaveGuard?: RefObject<LeaveGuard | null>
   obj: EnvObject
   backLabel: string
   close: () => void
   notify: Notify
-  onStart?: (prompt: string) => void
-  onCreated?: (id: string) => void
   onAccess?: (psm: string) => void
   analysis?: ReactNode
   showAnalysis?: boolean
-  resources?: ReactNode
   activeAssetCheck?: boolean
 }
 export function EnvironmentDetail({
+  leaveGuard,
   obj,
   backLabel,
   close,
   notify,
   onAccess,
-  onStart,
-  onCreated,
   analysis,
-  resources,
   showAnalysis,
   activeAssetCheck,
 }: Props) {
@@ -66,12 +64,36 @@ export function EnvironmentDetail({
   const [dialog, setDialog] = useState(showAnalysis ? '分析记录' : '')
   const [path, setPath] = useState('')
   const [opened, setOpened] = useState(false)
-  const [edit, setEdit] = useState<'services' | 'copy' | 'info'>()
-  const [confirmExit, setConfirmExit] = useState(false)
+  const [confirmExit, setConfirmExit] = useState<() => void>()
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
   const busy = !!job || !!activeAssetCheck
   const canRead = !!version && !blocked
+  // Intercept navigation only while unpublished edits are still local to this view.
+  useLayoutEffect(() => {
+    if (!leaveGuard || !dirty || busy || !canRead) return
+    const currentUrl = location.href
+    leaveGuard.current = (proceed) => {
+      // Browser back/forward has already changed the address, unlike a click in Bits.
+      const targetUrl = location.href
+      if (targetUrl !== currentUrl) history.pushState(null, '', currentUrl)
+      // A single traversal can fire both popstate and hashchange. Keep its first destination.
+      setConfirmExit(
+        (pending) =>
+          pending ??
+          (() => {
+            leaveGuard.current = null
+            setConfirmExit(undefined)
+            if (targetUrl !== currentUrl) history.back()
+            else proceed()
+          }),
+      )
+    }
+    return () => {
+      leaveGuard.current = null
+    }
+  }, [leaveGuard, dirty, busy, canRead])
+
   const tabs = ['环境概览', '配置文件']
   function select(value: string) {
     if (value === '配置文件') setOpened(true)
@@ -85,53 +107,26 @@ export function EnvironmentDetail({
       setError(e instanceof Error ? e.message : '提交失败，请重试。')
     }
   }
-  const actionError = failure?.draft.operation === '修改配置' ? failure : undefined
-  const retained = version && !blocked ? '当前仍可使用 v' + version + '。' : ''
+  const canEdit = canRead && canMaintainEnvironment(state, obj)
+  const editingJob = job?.operation === '修改配置'
+  const editFailed = failure?.draft.operation === '修改配置'
+  const draft = editFailed && canEdit && failure?.draft.owner === state.user ? failure : undefined
+  const fileView = canRead && tab === '配置文件'
+  const showProgress = (activeAssetCheck || job) && !(editingJob && fileView)
+  const showFailure = !busy && (blocked || (failure && !editFailed) || (draft && !fileView))
   return (
     <article className="pf-work-page bd-page template-detail env-detail">
       <header className="bd-object-header">
-        <button
-          type="button"
-          className="pf-back"
-          onClick={() => (dirty && !busy ? setConfirmExit(true) : close())}
-        >
+        <button type="button" className="pf-back" onClick={close}>
           <ArrowLeft size={14} /> {backLabel}
         </button>
         <div className="psm-title-line">
           <div className="psm-title pf-starred-name">
             <h1>{name}</h1>
-            {group?.definition && owner === state.user && (
-              <button
-                type="button"
-                className="pf-icon"
-                disabled={busy || dirty}
-                title="编辑环境信息"
-                aria-label="编辑环境信息"
-                onClick={() => setEdit('info')}
-              >
-                <Pencil size={15} />
-              </button>
-            )}
             <FavoriteButton id={id} name={name} detail />
-            {activeAssetCheck ? (
-              <StatusIndicator tone="active" label="更新中" />
-            ) : (
-              <EnvironmentStatus obj={obj} />
-            )}
+            {!showProgress && !editingJob && <EnvironmentStatus obj={obj} />}
           </div>
           <div className="pf-actions">
-            {canRead && (
-              <button
-                type="button"
-                className="pf-btn"
-                disabled={busy || dirty}
-                title={dirty ? '请先处理未提交的修改' : '重新分析依赖并检查启动条件'}
-                onClick={() => submit({ operation: '环境保鲜' })}
-              >
-                <RefreshCw size={14} />
-                重新检查
-              </button>
-            )}
             {canRead && (
               <CopyAction
                 className="pf-btn"
@@ -140,16 +135,6 @@ export function EnvironmentDetail({
                 value={prompt}
                 notify={notify}
               />
-            )}
-            {canRead && onStart && (
-              <button
-                type="button"
-                className="pf-btn primary"
-                disabled={dirty}
-                onClick={() => onStart(prompt)}
-              >
-                在 Flux 中使用
-              </button>
             )}
           </div>
         </div>
@@ -172,23 +157,6 @@ export function EnvironmentDetail({
               </dd>
             </div>
           )}
-          {!!version && (
-            <div>
-              <dt>配置版本</dt>
-              <dd>v{version}</dd>
-            </div>
-          )}
-          {env.source && (
-            <div>
-              <dt>复制自</dt>
-              <dd>
-                <a className="bd-link" href={'#/bits/templates/' + encodeURIComponent(env.source.id)}>
-                  {env.source.name}
-                </a>{' '}
-                · v{env.source.version}
-              </dd>
-            </div>
-          )}
           {owner && (
             <div>
               <dt>创建者</dt>
@@ -201,13 +169,15 @@ export function EnvironmentDetail({
             <dt>更新时间</dt>
             <dd>{obj.updated}</dd>
           </div>
-          {canRead && (
+          {canRead && (group || analysis) && (
             <div className="env-logs">
               <dt hidden>记录</dt>
               <dd>
-                <button type="button" className="pf-text-btn" onClick={() => setDialog('更新记录')}>
-                  更新记录
-                </button>
+                {group && (
+                  <button type="button" className="pf-text-btn" onClick={() => setDialog('更新记录')}>
+                    更新记录
+                  </button>
+                )}
                 {analysis && (
                   <button type="button" className="pf-text-btn" onClick={() => setDialog('分析记录')}>
                     分析记录
@@ -218,114 +188,66 @@ export function EnvironmentDetail({
           )}
         </dl>
       </header>
-      {activeAssetCheck && !job && (
+      {showProgress && !blocked && (
         <div className="env-job" role="status">
           <LoaderCircle size={16} />
           <div>
-            <strong>正在分析服务依赖</strong>
-            <span>{retained}分析完成后会通过飞书通知你。</span>
+            <strong>{job ? stageOf(job) : '正在分析服务依赖'}</strong>
+            <span>{editingJob ? '当前配置仍可使用。' : '可以离开此页，完成后会通过飞书通知你。'}</span>
           </div>
         </div>
       )}
-      {job && (
-        <div className="env-job" role="status">
-          <LoaderCircle size={16} />
-          <div>
-            <strong>{stageOf(job)}</strong>
-            <span>{retained}可以离开此页，完成后会通过飞书通知你。</span>
-          </div>
-          {job.owner === state.user && (
-            <button type="button" className="pf-text-btn" onClick={() => actions.finishEnvironment(id)}>
-              快速完成
-            </button>
-          )}
-        </div>
-      )}
-      {!job && (failure || blocked) && !(actionError && tab === '配置文件' && dirty) && (
+      {showFailure && (
         <div className="env-job failed" role="alert">
           <CircleAlert size={16} />
           <div>
-            <strong>{failure ? failure.draft.operation + '失败' : '暂无查看权限'}</strong>
+            <strong>{blocked ? '暂无查看权限' : version ? '配置检查未通过' : '环境尚未就绪'}</strong>
             <span>
               {blocked ? '请申请 ' + blocked + ' 的访问权限。' : failure?.reason}
-              {retained}
+              {canRead && '原配置仍可用。'}
             </span>
           </div>
           {accessPsm && onAccess ? (
             <button className="pf-text-btn" onClick={() => onAccess(accessPsm)}>
               申请权限
             </button>
-          ) : actionError && tab === '配置文件' ? null : actionError ? (
+          ) : draft ? (
             <button className="pf-text-btn" onClick={() => select('配置文件')}>
-              检查配置
+              查看修改
             </button>
           ) : (
+            group?.owner === state.user &&
             failure && (
               <button className="pf-text-btn" onClick={() => submit({ operation: '重试' })}>
-                重新提交
+                重新分析
               </button>
             )
           )}
         </div>
       )}
-      {error && (
+      {error && !fileView && (
         <p role="alert" className="pf-error">
           {error}
         </p>
       )}
       {!canRead ? (
-        <section className="env-members">
-          <h2>环境服务 · {psms.length}</h2>
-          <div className="bd-table-wrap">
-            <table className="pf-table">
-              <thead>
-                <tr>
-                  <th>PSM</th>
-                  <th>版本策略</th>
-                </tr>
-              </thead>
-              <tbody>
-                {psms.map((p) => (
-                  <tr key={p}>
-                    <td>{p}</td>
-                    <td>启动时解析</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        !blocked && (
+          <section className="env-members">
+            <h2>已选服务（{psms.length}）</h2>
+            <ul>
+              {psms.map((psm) => (
+                <li key={psm}>{psm}</li>
+              ))}
+            </ul>
+          </section>
+        )
       ) : (
         <>
           <div className="bd-workbar">
             <DetailTabs label="环境详情" tabs={tabs} active={tab} onChange={select} />
-            {resources && (
-              <button type="button" className="pf-btn" onClick={() => setDialog('资源明细')}>
-                资源明细
-              </button>
-            )}
-            {group && (
-              <div className="pf-actions">
-                {onCreated && (
-                  <button type="button" className="pf-btn" disabled={dirty} onClick={() => setEdit('copy')}>
-                    <CopyPlus size={14} />
-                    基于此环境创建
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="pf-btn"
-                  disabled={busy || dirty}
-                  onClick={() => setEdit('services')}
-                >
-                  <Settings2 size={14} />
-                  调整服务
-                </button>
-              </div>
-            )}
           </div>
           <div role="tabpanel" aria-label={tab}>
-            {tab === '环境概览' && (
+            <div hidden={fileView}>
               <EnvironmentOverview
                 psms={psms}
                 files={files}
@@ -333,36 +255,21 @@ export function EnvironmentDetail({
                   setPath(f)
                   select('配置文件')
                 }}
-                onPrompt={(text) => {
-                  void copyValue(
-                    '环境「' +
-                      name +
-                      '」' +
-                      (group ? '（ID ' + id + '）' : '') +
-                      ' · v' +
-                      version +
-                      '。' +
-                      text +
-                      ' 请先在独立沙箱验证并展示差异，经我确认后再更新共享环境。',
-                    notify,
-                    '已复制修改指令',
-                  )
-                }}
               />
-            )}
+            </div>
             {opened && (
-              <div hidden={tab !== '配置文件'}>
+              <div hidden={!fileView}>
                 <EnvironmentFiles
                   version={version}
                   files={files}
                   path={path}
                   onSelect={setPath}
                   onSubmit={(files) => submit({ operation: '修改配置', files })}
-                  editable
-                  busy={busy}
-                  error={error || (dirty ? actionError?.reason : undefined)}
+                  editable={canEdit}
+                  busy={!!editingJob}
+                  error={error || draft?.reason}
                   onDirtyChange={setDirty}
-                  recovery={actionError?.draft.files}
+                  recovery={draft?.draft.files}
                 />
               </div>
             )}
@@ -375,7 +282,6 @@ export function EnvironmentDetail({
               close={() => setDialog('')}
               wide
             >
-              {dialog === '资源明细' && resources}
               {dialog === '分析记录' && analysis}
               {dialog === '更新记录' && (
                 <div className="bd-table-wrap">
@@ -420,17 +326,17 @@ export function EnvironmentDetail({
         <PlatformDialog
           className="pf-preheat"
           title="放弃未提交的修改？"
-          close={() => setConfirmExit(false)}
+          close={() => setConfirmExit(undefined)}
           actions={
             <>
-              <button type="button" className="pf-btn" onClick={close}>
+              <button type="button" className="pf-btn" onClick={confirmExit}>
                 放弃修改
               </button>
               <button
                 type="button"
                 className="pf-btn primary"
                 data-initial-focus
-                onClick={() => setConfirmExit(false)}
+                onClick={() => setConfirmExit(undefined)}
               >
                 继续编辑
               </button>
@@ -439,27 +345,6 @@ export function EnvironmentDetail({
         >
           离开后，本次修改的配置将不会保存。
         </PlatformDialog>
-      )}
-      {edit && group && (
-        <TemplateCreate
-          editing={edit === 'services' ? group : undefined}
-          source={edit === 'copy' ? group : undefined}
-          metadata={edit === 'info' ? group : undefined}
-          state={state}
-          close={() => setEdit(undefined)}
-          onCreated={(newId) => {
-            setEdit(undefined)
-            if (newId !== id) {
-              onCreated?.(newId)
-              return
-            }
-            if (edit === 'info') {
-              notify('环境信息已更新')
-              return
-            }
-            select('环境概览')
-          }}
-        />
       )}
     </article>
   )

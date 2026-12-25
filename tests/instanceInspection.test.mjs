@@ -670,62 +670,47 @@ test('retained files are readable without a running instance and archived instan
   assert.doesNotMatch(render('sbx-flux-service-starting'), /仅运行中的实例可使用 Webshell/)
 })
 
-test('the instance shows only checks from its own stored Agent receipts, including a shareable previous run', async () => {
+test('instance links show runtime facts and retained source, without exposing Agent runs', async () => {
   const { createElement } = await import('react')
   const { renderToStaticMarkup } = await import('react-dom/server')
+  const { InstanceList } = await server.ssrLoadModule('/src/platform/Instances.tsx')
   const { InstanceDetail } = await server.ssrLoadModule('/src/platform/InstanceDetail.tsx')
-  const { readRuntimeInstance } = await server.ssrLoadModule('/src/platform/instanceRuntime.ts')
-  const { instanceReports } = await server.ssrLoadModule('/src/platform/instanceReports.ts')
+  const { readRuntimeInstance, listRuntimeInstances } = await server.ssrLoadModule('/src/platform/instanceRuntime.ts')
   const state = sampleState()
   const sandbox = { ...row().sandbox, templateRef: { id: 'save', version: 'v2' } }
-  const task = {
-    id: 'task', owner: state.user, sandbox, turns: [],
+  state.tasks.push({
+    id: 'task', owner: state.user, sandbox,
     templateSnapshot: { id: 'save', name: '原业务环境' },
-  }
-  state.tasks.push(task)
+    turns: [{ id: 't/1', role: 'assistant', fileIds: ['receipt', 'evidence'] }],
+  })
   state.templates.push({ id: 'save', name: '新版', environment: { version: 5 } })
-  const read = () => readRuntimeInstance(state, sandbox.id)
-  assert.equal(read().source.label, '原业务环境')
-  assert.equal(read().source.environmentVersion, 'v2')
-  assert.deepEqual(instanceReports(state, read()), [])
-  const receipt = (id, deployed_version) => ({
-    path: 'results/sandbox.json', body: JSON.stringify({ id, services: [{ psm: 'sample.api.test', deployed_version }] }),
-  })
-  const evidence = (sandbox_id, outcome, detail) => ({
-    path: 'results/readiness.yaml',
-    body: JSON.stringify({
-      sandbox_id, conclusion: 'ready', checks: [{ name: 'IAM 超时', outcome, evidence: detail }],
-    }),
-  })
   state.turnFiles = {
-    receipt1: receipt(sandbox.id, 'test-1'), receipt2: receipt(sandbox.id, 'test-2'),
-    first: evidence(sandbox.id, 'failed', 'HTTP 500 retryable=false'),
-    next: evidence(sandbox.id, 'passed', 'HTTP 503 retryable=true'),
-    foreign: evidence('other', 'failed', '不可见'),
-    corrupt: { path: 'results/readiness.yaml', body: 'checks: [broken' },
+    receipt: { path: 'results/sandbox.json', body: JSON.stringify({ id: sandbox.id, services: sandbox.services }) },
+    evidence: { path: 'results/readiness.yaml', body: JSON.stringify({
+      sandbox_id: sandbox.id, conclusion: 'ready',
+      checks: [{ name: 'IAM 超时', outcome: 'failed', evidence: 'HTTP 500' }],
+    }) },
   }
-  const turn = (id, ...fileIds) => ({ id, role: 'assistant', fileIds })
-  task.turns.push(turn('t/1', 'receipt1', 'first'), turn('t/2', 'receipt2', 'next'),
-    turn('foreign', 'receipt2', 'foreign'), turn('broken', 'receipt1', 'corrupt'))
-  const reports = instanceReports(state, read())
-  assert.deepEqual(reports.map(r => r.id), ['t/1', 't/2'])
-  const render = check => renderToStaticMarkup(createElement(InstanceDetail, {
-    state, id: sandbox.id, params: new URLSearchParams({ check }), onAsset() {}, onClose() {},
+  const rows = listRuntimeInstances(state, sandbox.id)
+  const list = renderToStaticMarkup(createElement(InstanceList, { rows, filtered: true }))
+  assert.match(list, /href="#\/bits\/instances\/sample"/)
+  assert.doesNotMatch(list, /来源配置|原业务环境|新版/)
+  assert.deepEqual(listRuntimeInstances(state, '原业务环境'), [])
+  const model = readRuntimeInstance(state, sandbox.id)
+  assert.equal(model.source.label, '原业务环境')
+  assert.equal(model.source.environmentVersion, 'v2')
+  const render = tab => renderToStaticMarkup(createElement(InstanceDetail, {
+    state, id: sandbox.id, params: new URLSearchParams({ check: 't/1', tab }), onAsset() {}, onClose() {},
   }))
-  const first = render('t/1')
-  assert.match(first, /test-1/)
-  assert.match(first, /HTTP 500/)
-  assert.match(first, /写入后响应丢失/)
-  assert.match(first, /复制验证链接/)
-  assert.doesNotMatch(first, /test-2|HTTP 503|不可见/)
-  assert.match(render('t/2'), /HTTP 503/)
-  assert.match(render('missing'), /未找到这次验证记录/)
-  state.user = 'RD B'
-  assert.deepEqual(instanceReports(state, { ...read(), owner: 'RD A', taskId: task.id }), [])
-  state.user = 'RD A'
+  for (const tab of ['Resources', 'Config']) {
+    const page = render(tab)
+    assert.match(page, /原业务环境/)
+    assert.match(page, /资源状态/)
+    assert.match(page, /配置快照/)
+    assert.doesNotMatch(page, /新版|HTTP 500|IAM 超时|查看证据|复制验证链接|返回 Agent 会话|交给 Agent/)
+  }
   sandbox.services.push({ psm: 'flux.ai.restricted_service' })
-  assert.deepEqual(instanceReports(state, read()), [])
-  assert.doesNotMatch(render('t/1'), /HTTP 500|复制验证链接|原业务环境/)
+  assert.doesNotMatch(render('Resources'), /原业务环境/)
 })
 
 test('only live readable stores offer an instance query, separate from retained snapshot files', async () => {

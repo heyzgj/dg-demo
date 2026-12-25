@@ -4,17 +4,13 @@
 .env-detail .psm-title-line .pf-actions {
   gap: 8px;
 }
-.env-detail .psm-title-line .pf-btn,
-.env-detail .bd-workbar .pf-btn {
+.env-detail .psm-title-line .pf-btn {
   gap: 6px;
 }
 .env-detail .bd-workbar {
   align-items: center;
   margin: 20px 0 16px;
   border-bottom: 1px solid var(--pf-line);
-}
-.env-detail .bd-workbar > .pf-btn {
-  margin-bottom: 4px;
 }
 .env-detail .bd-tabs {
   min-width: 0;
@@ -65,8 +61,16 @@
   font-weight: 600;
   margin: 22px 0 12px;
 }
-.env-resource-tools {
-  margin-bottom: 12px;
+.env-members ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: var(--pf-body-size);
+}
+.env-members li {
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--pf-line);
 }
 .env-updates td:nth-child(3) {
   overflow-wrap: anywhere;

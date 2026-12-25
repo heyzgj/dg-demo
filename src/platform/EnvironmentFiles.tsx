@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  CircleCheck,
   File,
   FileCode2,
   FileJson,
@@ -39,7 +40,7 @@ function language(path: string) {
   return '文本'
 }
 
-// Validate changed source files only. Startup checks run against the full environment on submit.
+// Validate changed source files only. References and shared resources are checked together on submit.
 function checkFile({ path, raw }: Entry) {
   const type = language(path)
   if (type !== 'YAML' && type !== 'JSON') return
@@ -175,9 +176,12 @@ export function EnvironmentFiles({
   const [confirm, setConfirm] = useState(false)
   const [problem, setProblem] = useState<{ path: string; message: string; line?: number }>()
   const [submitted, setSubmitted] = useState(false)
+  const [saved, setSaved] = useState<{ version: number; path: string }>()
   const baseVersion = useRef(version)
   function beginEdit(draft: Map<string, string>) {
     baseVersion.current = version
+    setSaved(undefined)
+    setStaleError(draft.size ? undefined : error)
     setChanges(draft)
   }
   const [staleError, setStaleError] = useState<string>()
@@ -188,6 +192,7 @@ export function EnvironmentFiles({
   const file = files.find((f) => f.path === path) ?? files[0]
   const active = file?.path ?? ''
   const editing = editable && changes !== null
+  const savedHere = saved?.version === version && saved.path === active && !busy && !editing
   const changedCount = changes?.size ?? 0
   const dirty = changedCount > 0
   const recoverable = new Map<string, string>()
@@ -213,11 +218,21 @@ export function EnvironmentFiles({
 
   useEffect(() => {
     if (!submitted || busy || !changes) return
-    if (error) setSubmitted(false)
+    if (error) {
+      setSubmitted(false)
+      const target = [...changes.keys()].find((key) => error.includes(key))
+      if (target && target !== active) onSelect(target)
+    }
     // The parent may enqueue the check after the click. Wait for the published
     // files before clearing the draft, even if the busy flag hasn't arrived yet.
-    else if ([...changes].every(([key, raw]) => files.some((f) => f.path === key && f.raw === raw))) reset()
-  }, [submitted, busy, error, files, changes])
+    else if (
+      version > baseVersion.current &&
+      [...changes].every(([key, raw]) => files.some((f) => f.path === key && f.raw === raw))
+    ) {
+      reset()
+      setSaved({ version, path: active })
+    }
+  }, [submitted, busy, error, files, changes, active, onSelect, version])
   useEffect(() => {
     if (!dirty || busy) return
     function warn(e: BeforeUnloadEvent) {
@@ -286,8 +301,8 @@ export function EnvironmentFiles({
       ? (problem.path !== active ? problem.path + ' · ' : '') +
         (problem.line ? '第 ' + problem.line + ' 行，' : '') +
         problem.message
-      : error !== staleError && !busy
-        ? error
+      : error && (!editing || error !== staleError) && !busy
+        ? error + (recovery ? '原配置仍可用。' : '')
         : undefined
   return (
     <div className="env-doc config-browser env-files">
@@ -295,51 +310,44 @@ export function EnvironmentFiles({
         <Directory paths={files.map((f) => f.path)} active={active} changes={changes} choose={onSelect} />
         <section className="pf-file-reader" aria-label="配置原文" aria-busy={busy}>
           <header>
-            <code title={active}>{active}</code>
-            <CopyAction
-              key={active}
-              className="pf-text-btn"
-              label="复制原文"
-              caption="复制"
-              value={raw}
-              iconSize={13}
-            />
-            {recoverable.size > 0 && (
-              <button
-                type="button"
-                className="pf-btn"
-                disabled={busy}
-                onClick={() => {
-                  beginEdit(recoverable)
-                  if (!recoverable.has(active)) onSelect([...recoverable.keys()][0])
-                }}
-              >
-                恢复草稿
-              </button>
+            <code title={active}>
+              <span className="env-file-prefix">{active.slice(0, active.lastIndexOf('/') + 1)}</span>
+              {active.slice(active.lastIndexOf('/') + 1)}
+            </code>
+            {!editing && (
+              <CopyAction
+                key={active}
+                className="pf-text-btn"
+                label="复制原文"
+                caption="复制"
+                value={raw}
+                iconSize={13}
+              />
             )}
-            {editable && !editing && (
-              <button type="button" className="pf-btn" disabled={busy} onClick={() => beginEdit(new Map())}>
+            {editable && !editing && !busy && (
+              <button type="button" className="pf-btn" onClick={() => beginEdit(new Map())}>
                 <Pencil size={13} aria-hidden />
                 编辑
               </button>
             )}
             {editing && (
               <>
-                <button
-                  type="button"
-                  className="pf-btn"
-                  disabled={busy}
-                  onClick={() => (dirty ? setConfirm(true) : reset())}
-                >
-                  取消
-                </button>
+                {!busy && (
+                  <button
+                    type="button"
+                    className="pf-btn"
+                    onClick={() => (dirty ? setConfirm(true) : reset())}
+                  >
+                    取消
+                  </button>
+                )}
                 <button
                   type="button"
                   className="pf-btn primary"
                   disabled={busy || !dirty || stale}
                   onClick={submit}
                 >
-                  {busy ? '检查中…' : '提交检查'}
+                  {busy ? '检查中…' : '保存并检查'}
                 </button>
               </>
             )}
@@ -381,19 +389,37 @@ export function EnvironmentFiles({
               />
             </div>
           )}
-          {(editing || failure || busy) && (
+          {(editing || failure || busy || savedHere) && (
             <footer>
               {failure ? (
                 <span role="alert" className="pf-error">
                   <CircleAlert size={15} />
                   {failure}
                 </span>
+              ) : savedHere ? (
+                <span role="status" className="env-save-success">
+                  <CircleCheck size={15} />
+                  配置已更新，仅对新启动的实例生效。
+                </span>
               ) : (
                 <span role="status">
                   {busy
-                    ? '正在验证环境能否启动…'
-                    : (dirty ? '已修改 ' + changedCount + ' 个文件，' : '') + '检查通过后供新实例使用，已启动的实例不受影响'}
+                    ? '正在检查配置，当前配置仍可使用。'
+                    : (changedCount > 1 ? '已修改 ' + changedCount + ' 个文件。' : '') +
+                      '检查通过后，新启动的实例将使用这份配置。'}
                 </span>
+              )}
+              {recoverable.size > 0 && !busy && (
+                <button
+                  type="button"
+                  className="pf-text-btn"
+                  onClick={() => {
+                    beginEdit(recoverable)
+                    if (!recoverable.has(active)) onSelect([...recoverable.keys()][0])
+                  }}
+                >
+                  恢复草稿
+                </button>
               )}
             </footer>
           )}

@@ -120,6 +120,19 @@ test('the shared picker preserves paste order, excludes middleware and only skip
   assert.deepEqual(read().batches,before.batches)
 })
 
+test('only selected services show their own default configuration status when creating a business environment', () => {
+  actions.startIntakeBatch(['flux.ai.worker'], [], 'pending', 'RD A')
+  const state = read()
+  const selected = ['flux.ai.gateway', 'flux.ai.worker', 'flux.ai.delivery', 'flux.ai.audit']
+  const picker = renderToStaticMarkup(createElement(ServicePicker, { state, selected, mode:'business' }))
+  const chosen = picker.slice(picker.indexOf('aria-label="已选服务"'))
+  for (const [index, label] of ['可用', '分析中', '未接入', '分析失败'].entries()) {
+    const psm = selected[index]
+    assert.ok(chosen.slice(chosen.indexOf(psm), chosen.indexOf('移除 ' + psm)).includes(label), psm + ' · ' + label)
+  }
+  assert.doesNotMatch(chosen, /预热中|开始预热|立即接入/)
+})
+
 test('business environments offer a separate permission application without gating preheating', () => {
   const psm = 'flux.ai.scheduler'
   const business = () => renderToStaticMarkup(createElement(ServicePicker, {

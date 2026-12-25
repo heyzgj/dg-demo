@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import {
   classifyIntake,
@@ -11,6 +11,9 @@ import {
   splitPsmInput,
 } from '../psmIntake'
 import type { DemoState } from '../types'
+import { assetDirectoryRows, type AssetDirectoryRow } from './catalog'
+import { EnvironmentStatus } from './Lists'
+import { StatusIndicator } from './ui'
 import { rankedNodes } from './IntakeTree'
 import { PsmSourceTabs, type PsmSource } from './PsmFields'
 import { intakeMatches } from './PsmInput'
@@ -69,21 +72,31 @@ export function addServiceInput(state: DemoState, mode: Mode, selected: string[]
   return { added, remaining, duplicates, skipped }
 }
 
-function PermissionLink({ state, psm }: { state: DemoState; psm: string }) {
+function ServiceState({ state, psm, row }: { state: DemoState; psm: string; row?: AssetDirectoryRow }) {
   const missing = missingPsmPermissions(state, psm)
-  if (!missing.length) return null
   const pending = missing.every(({ request }) => request?.status === 'pending')
   const label = pending ? '审批中' : '申请权限'
   return (
-    <a
-      href={'#/bits/assets/' + encodeURIComponent(psm) + '?request=access'}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={label + ' ' + psm}
-      title={pending ? '查看申请进度' : '在新标签页申请权限'}
-    >
-      {label}
-    </a>
+    <>
+      <small title={row ? '默认配置状态' : '暂无默认配置，创建时会一起分析'}>
+        {row ? (
+          <EnvironmentStatus obj={row.item} analysis={row.analysisStatus} />
+        ) : (
+          <StatusIndicator tone="neutral" label="未接入" />
+        )}
+      </small>
+      {!!missing.length && (
+        <a
+          href={'#/bits/assets/' + encodeURIComponent(psm) + '?request=access'}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label + ' ' + psm}
+          title={pending ? '查看申请进度' : '在新标签页申请权限'}
+        >
+          {label}
+        </a>
+      )}
+    </>
   )
 }
 
@@ -120,6 +133,12 @@ export function ServicePicker({
       : []
   const rows = entries.map(({ psm }) => ({ psm, reason: skipReason(state, psm, mode) }))
   const candidates = rows.filter((r) => !r.reason).map((r) => r.psm)
+  // Show the same standalone status as 默认配置. A business analysis has its own lifecycle.
+  const showDefaults = mode === 'business' && selected.length > 0
+  const defaults = useMemo(
+    () => (showDefaults ? new Map(assetDirectoryRows(state).map((row) => [row.item.psm, row])) : undefined),
+    [state, showDefaults],
+  )
   const chosen = new Set(selected)
   const picked = candidates.filter((psm) => chosen.has(psm))
   const allChecked = picked.length > 0 && picked.length === candidates.length
@@ -394,7 +413,7 @@ export function ServicePicker({
             selected.map((psm) => (
               <div className="sp-line" key={psm}>
                 <span>{psm}</span>
-                {mode === 'business' && <PermissionLink state={state} psm={psm} />}
+                {mode === 'business' && <ServiceState state={state} psm={psm} row={defaults?.get(psm)} />}
                 <button
                   className="psm-icon-btn"
                   type="button"

@@ -30,6 +30,7 @@ import { Avatar } from './Avatar'
 import { approvedIntakeRequest, bitsIntakePrefix } from './psmIntake'
 import Chat from './Chat'
 import Platform from './Platform'
+import type { LeaveGuard } from './platform/EnvironmentDetail'
 import { PreheatNotice } from './platform/PreheatNotice'
 import {
   catalogGroups,
@@ -128,6 +129,7 @@ function searchTasks(tasks: Task[], text: string, state: DemoState) {
 function App() {
   const state = useDemo()
   const [route, setRoute] = useState<Route>(readRoute)
+  const leaveGuard = useRef<LeaveGuard | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [workspaceGeneration, setWorkspaceGeneration] = useState(0)
   const resetOrigin = useRef<Dialog>(null)
@@ -194,6 +196,10 @@ function App() {
         ? '#/agent'
         : '#/bits/' + section + (target ? '/' + encodeURIComponent(target) : '')
     if (location.hash !== hash) {
+      if (leaveGuard.current) {
+        leaveGuard.current(() => toRoute(page, section, target, replace))
+        return
+      }
       if (replace) history.replaceState(null, '', hash)
       else history.pushState(null, '', hash)
     }
@@ -290,7 +296,11 @@ function App() {
     setToast('已恢复初始演示数据，请选择场景')
   }
   useEffect(() => {
-    const sync = () => setRoute(readRoute())
+    const sync = () => {
+      const next = readRoute()
+      if (leaveGuard.current) leaveGuard.current(() => setRoute(next))
+      else setRoute(next)
+    }
     const click = () => setMenu(null)
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector('dialog[open]')) return
@@ -369,10 +379,11 @@ function App() {
     if (previousNotice.current.user !== state.user) setToast('')
     else if (latestNotice && noticePhase !== 'starting' &&
       !(isAgent && task && latestNotice.analysis?.taskId === task.id) &&
+      !(route.page === 'bits' && latestNotice.environment?.path === route.section + '/' + route.target) &&
       (previousNotice.current.id !== latestNotice.id || previousNotice.current.phase !== noticePhase))
       setToast(latestNotice.text)
     previousNotice.current = { user: state.user, id: latestNotice?.id, phase: noticePhase }
-  }, [state.user, latestNotice?.id, latestNotice?.text, latestNotice?.analysis?.taskId, noticePhase, isAgent, task?.id])
+  }, [state.user, latestNotice?.id, latestNotice?.text, latestNotice?.analysis?.taskId, noticePhase, isAgent, task?.id, route.page, route.section, route.target])
   useEffect(() => {
     if (!toast) return
     const t = setTimeout(() => setToast(''), 4300)
@@ -450,9 +461,13 @@ function App() {
         <button
           key={u}
           onClick={() => {
-            actions.setUser(u)
             setMenu(null)
-            if (!isAgent) toRoute('bits', route.section)
+            const switchUser = () => {
+              actions.setUser(u)
+              if (!isAgent) toRoute('bits', route.section)
+            }
+            if (leaveGuard.current) leaveGuard.current(switchUser)
+            else switchUser()
           }}
         >
           <Avatar user={u} small />
@@ -770,8 +785,8 @@ function App() {
         ) : !isAgent ? (
           <main className="platform-pane" ref={panelRef}>
             <Platform
+              leaveGuard={leaveGuard}
               onStart={prompt => openAgent(actions.newTask(prompt))}
-              onResume={id => openAgent(id)}
               internalPreview={internalViewer === state.user}
               section={route.section}
               onNavigate={(s, t, replace) => toRoute('bits', s, t, replace)}
@@ -924,7 +939,7 @@ function App() {
                   <label className="internal-preview">
                     <input type="checkbox" checked={internalViewer === state.user}
                       onChange={e => setInternalViewer(e.target.checked ? state.user : undefined)} />
-                    内部排障 · 显示分析记录
+                    内部演示 · 显示分析记录和模拟审批
                   </label>
                   {([true, false] as const).map(pass => <button key={String(pass)} onClick={() => {
                     try {

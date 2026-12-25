@@ -25,7 +25,7 @@ function summary(
 
       tone: 'warning',
       detail: eligible
-        ? '申请已进入模拟审批队列。获批后会自动复验，结果会发回原会话。'
+        ? '申请已提交。获批后会自动复验，结果会发回原会话。'
         : '原实例或验证范围已变化。本单仍可审批，获批后会跳过本次真实 IAM 调用。',
     }
   if (request.status === 'rejected')
@@ -60,11 +60,13 @@ function summary(
 }
 
 export function IamPermissionPage({
+  internalPreview,
   state,
   taskId,
   instanceId,
   back,
 }: {
+  internalPreview?: boolean
   state: DemoState
   taskId: string
   instanceId: string
@@ -109,7 +111,7 @@ export function IamPermissionPage({
         eligible={eligible}
         reviewDescription="选择 IAM 资源负责人对本次实例调用权限申请的处理结果。"
         onSubmit={() => actions.requestIamPermission(taskId, instanceId)}
-        onReview={actions.reviewIamPermission}
+        onReview={internalPreview ? actions.reviewIamPermission : undefined}
         fields={
           <>
             <div>

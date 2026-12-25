@@ -1,4 +1,4 @@
-import { submitBusiness, editBusinessInfo, type BusinessRequest } from './businessEnvironment'
+import { submitBusiness, type BusinessRequest } from './businessEnvironment'
 import { advanceEnvironment, createGroup, environmentPrompt, environmentVersions, findEnvironment, initialEnvironment, members, updateEnvironment, type UpdateRequest } from './environment'
 import { expandPreviewDemo, installPreviewDemo, restorePreviewFailureMessage } from './previewDemo'
 import { isTemplateCreateExample, readVersionedSkillPrompt, templateDetailUsePrompt, templateIdFromUsePrompt, withoutSkillInstall } from './templateSkillPrompts'
@@ -3078,9 +3078,6 @@ export const actions = {
   submitBusiness(request: BusinessRequest) {
     return update(s=>submitBusiness(s,request))
   },
-  editBusinessInfo(id:string, owner:User, name:string, description:string) {
-    return update(s=>editBusinessInfo(s,id,owner,name,description))
-  },
   createGroup(input:TemplateInput, description:string, owner:User) {
     return update(s=>{
       if (s.user!==owner) throw Error('当前用户已切换。')
@@ -3088,7 +3085,11 @@ export const actions = {
     })
   },
   updateEnvironment(id:string,version:number,request:UpdateRequest) {
-    return update(s=>updateEnvironment(s,id,version,request))
+    return update(s => {
+      const obj = findEnvironment(s, id)
+      if (obj && 'psm' in obj) throw Error('默认配置只读。')
+      updateEnvironment(s, id, version, request)
+    })
   },
   finishEnvironment(id:string) {
     return update(s=>{

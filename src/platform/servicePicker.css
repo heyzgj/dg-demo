@@ -118,7 +118,7 @@
 .sp-line:hover {
   background-color: var(--pf-quiet);
 }
-.sp-line span {
+.sp-line > span {
   min-width: 0;
   overflow-wrap: anywhere;
   flex: 1;

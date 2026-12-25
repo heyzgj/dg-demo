@@ -42,12 +42,8 @@
   outline: 1px solid var(--pf-line);
   font-weight: 550;
 }
-.env-instance-range {
-  margin-left: auto;
-  font-size: var(--pf-caption-size);
-  color: var(--pf-muted);
-}
 .pf-directory .pf-table {
+  min-width: 0;
   --status-width: clamp(104px, 10cqi, 144px);
   --creator-width: clamp(110px, 13cqi, 170px);
   --date-width: clamp(126px, 12cqi, 156px);
@@ -61,44 +57,30 @@
 .pf-directory .pf-table th:last-child {
   width: var(--date-width);
 }
-.pf-directory :is(.env-business-table, .env-defaults-table) th:nth-last-child(4) {
-  width: clamp(96px, 10cqi, 136px);
-}
-.pf-directory .env-business-table {
-  min-width: 760px;
-}
-.pf-directory .env-defaults-table {
-  min-width: 646px;
-}
 .pf-directory .env-business-table th:nth-child(2) {
   width: 27%;
-}
-.pf-directory .pf-instances-table th:nth-child(2) {
-  width: 31%;
 }
 .pf-directory .env-business-table td:first-child {
   padding-block: 9px;
 }
-.env-psms, .env-source {
+.env-psms {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 6px;
 }
-.env-psms > span:first-child, .env-source > span:first-child {
+.env-psms > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.env-psms > button, .env-source > small {
-  flex: none;
-  font-size: var(--pf-caption-size);
-  color: var(--pf-muted);
 }
 .env-psms:has([aria-expanded=true]) > span:first-child {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .env-psms > button {
+  flex: none;
+  font-size: var(--pf-caption-size);
+  color: var(--pf-muted);
   display: inline-flex;
   align-items: center;
   min-height: 20px;
@@ -117,9 +99,6 @@
     --status-width: 94px;
     --creator-width: 106px;
     --date-width: 116px;
-  }
-  .pf-directory :is(.env-business-table, .env-defaults-table) th:nth-last-child(4) {
-    width: 90px;
   }
   .pf-directory .env-business-table th:nth-child(2) {
     width: 24%;
@@ -140,7 +119,7 @@
   .pf-directory .env-kind {
     justify-self: start;
   }
-  .pf-directory .pf-create-action, .env-instance-range {
+  .pf-directory .pf-create-action {
     grid-area: 1 / 2;
   }
   .pf-directory .pf-search {
@@ -166,7 +145,7 @@
   .pf-directory .env-kind button {
     flex: 1;
   }
-  .pf-directory .pf-create-action, .env-instance-range {
+  .pf-directory .pf-create-action {
     grid-area: 3 / 1 / auto / -1;
   }
 }
@@ -177,14 +156,6 @@
   }
 }
 /* Keep names and status visible at narrow widths. Extra metadata remains on each detail page. */
-@container directory (max-width: 840px) {
-  .pf-directory .pf-table {
-    min-width: 0;
-  }
-  .pf-directory .env-business-table :is(th, td):nth-child(3) {
-    display: none;
-  }
-}
 @container directory (max-width: 720px) {
   .pf-directory .pf-table :is(th, td):last-child {
     display: none;
@@ -199,7 +170,7 @@
   }
 }
 @container directory (max-width: 460px) {
-  .pf-directory .pf-table :is(th, td):nth-child(2) {
+  .pf-directory .env-business-table :is(th, td):nth-child(2) {
     display: none;
   }
   .pf-directory .pf-table {
