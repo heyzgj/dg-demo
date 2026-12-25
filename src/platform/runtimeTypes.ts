@@ -24,7 +24,7 @@ export interface RuntimeSummary {
   observedAt?: string
   snapshotAt?: string
   historical: boolean
-  source: { label: string; psms: string[]; templateId?: string }
+  source: { label: string; psms: string[]; templateId?: string; environmentVersion?: string }
   taskId?: string
   taskTitle?: string
   waitingForFirstReady?: boolean

@@ -49,8 +49,8 @@ import './bitsShell.css'
 type Route = { page: 'agent' | 'bits'; section: Section; target?: string }
 type Dialog = 'scenes' | 'search' | 'help' | 'reset' | null
 const sections: Record<Section, string> = {
-  assets: 'PSM 环境资产',
-  templates: '环境模板',
+  assets: '单 PSM 环境',
+  templates: '多 PSM 环境',
   instances: '实例列表',
   records: '接入与权限记录',
 }
@@ -82,7 +82,7 @@ function readRoute(): Route {
     section:
       section && Object.hasOwn(sections, section) && (section !== 'records' || target)
         ? (section as Section)
-        : 'assets',
+        : 'templates',
     target: target ? decodeURIComponent(target) : undefined,
   }
 }
@@ -162,6 +162,7 @@ function App() {
     (request) => request.owner === state.user && request.status === 'pending',
   )
   const notices = state.notices.filter((n) => {
+    if (n.environment) return n.environment.owner === state.user
     if (n.useAccessId) return useRequests.get(n.useAccessId)?.status === 'approved'
     if (n.intakeAccessId) return !!approvedIntakeRequest(state, n.intakeAccessId)
     if (n.analysis) return state.tasks.some(t => t.id === n.analysis?.taskId && t.owner === state.user)
@@ -183,7 +184,7 @@ function App() {
   const isAgent = route.page === 'agent'
   const toRoute = (
     page: 'agent' | 'bits',
-    section: Section = 'assets',
+    section: Section = 'templates',
     target?: string,
     replace = false,
   ) => {
@@ -200,7 +201,7 @@ function App() {
     setMenu(null)
     if (innerWidth <= 760) setRail(false)
   }
-  const openPlatform = (path = 'assets') => {
+  const openPlatform = (path = 'templates') => {
     const [section, target] = path.split('/')
     toRoute(
       'bits',
@@ -227,13 +228,21 @@ function App() {
   }
   function openAccessNotice(id: string) {
     const usage = useRequests.get(id)
+    const request = approvedIntakeRequest(state, id)
+    const psm = usage?.psm ?? request?.psm
+    const group = psm && visibleTemplates(state).find(t =>
+      t.environment?.failure?.draft.owner===state.user && t.environment.failure.draft.psms.includes(psm))
+    if (group && (request?.forConfig || usage?.status === 'approved')) {
+      setToast('')
+      toRoute('bits','templates',group.id)
+      return
+    }
     if (usage?.status === 'approved') {
       setToast('')
       toRoute('bits', 'assets', state.assets.some(asset => asset.psm === usage.psm)
         ? usage.psm : 'use@' + usage.psm)
       return
     }
-    const request = approvedIntakeRequest(state, id)
     if (!request) return
     setToast('')
     toRoute('bits', 'assets', request.forConfig ? request.psm : 'approved@' + id)
@@ -495,7 +504,7 @@ function App() {
                 aria-label="通知"
                 onClick={(e) => {
                   toggleMenu('notif', e)
-                  if (analysisToast || accessToast || importToast) setToast('')
+                  if (analysisToast || accessToast || importToast || latestNotice?.environment) setToast('')
                   actions.readNotices(notices.map((n) => n.id))
                 }}
               >
@@ -513,6 +522,10 @@ function App() {
                       const { analysis, batchId } = n
                       const batch = batchId && imports.get(batchId)
                       const navigate = (path: string) => { setToast(''); openPlatform(path) }
+                      if (n.environment) return (
+                        <PreheatNotice key={n.id} source={n.environment} failed={n.failed}
+                          open={() => navigate(n.environment!.path)} navigate={navigate} />
+                      )
                       if (analysis?.progress) return (
                         <PreheatNotice key={n.id} source={{ ...analysis, progress: analysis.progress }}
                           open={() => openAnalysisNotice(analysis)} navigate={navigate} />
@@ -1022,6 +1035,13 @@ function App() {
             }}>
               查看 PSM
             </button>
+          )}
+          {latestNotice?.environment && latestNotice.text===toast && (
+            <button className="notice-action" onClick={()=>{
+              setToast('')
+              actions.readNotices([latestNotice.id])
+              openPlatform(latestNotice.environment!.path)
+            }}>查看环境</button>
           )}
           {importToast && (
             <button className="notice-action" onClick={() => {

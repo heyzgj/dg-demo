@@ -47,7 +47,7 @@ after(async () => {
 
 test('the PSM dialog exposes three import modes, distinguishes active assets and restores per-user selections', () => {
   const empty = render()
-  for (const title of ['添加 PSM', '选择 PSM', '批量输入', '引用服务树']) assert.ok(empty.includes(title))
+  for (const title of ['创建单 PSM 环境', '选择 PSM', '批量输入', '引用服务树']) assert.ok(empty.includes(title))
   assert.match(empty, /disabled="">开始分析/)
   assert.match(empty, /aria-expanded="false"/)
   assert.doesNotMatch(empty, /role="listbox"|flux\.ai\.|可分析 0 个|未找到/)
@@ -86,7 +86,7 @@ test('the three selection modes share one multi-service notice without a running
   ]
   for (const draft of modes) {
     const dialog = render(draft)
-    assert.match(dialog, /批量分析耗时较久，完成后会飞书通知你。/)
+    assert.match(dialog, /每个 PSM 分别创建一个环境，完成后会通过飞书通知你。/)
     assert.doesNotMatch(dialog, /可分析|排队|预计/)
   }
 })
@@ -185,7 +185,9 @@ test('the initial template dialog offers three ways to add PSMs without preselec
   assert.match(dialog, /搜索 PSM，或直接粘贴多个 PSM/)
   assert.match(dialog, /批量输入/)
   assert.match(dialog, /引用服务树/)
-  assert.match(dialog, /disabled="">创建模板/)
+  assert.match(dialog, /创建多 PSM 环境/)
+  assert.match(dialog, /按线上版本整体分析，完成后会通过飞书通知你。/)
+  assert.match(dialog, /disabled="">创建环境/)
   assert.doesNotMatch(dialog, /开始分析|重新分析|业务 POC|<select|<table|type="checkbox"|role="listbox"|role="alert"|flux\.ai\./)
   const directory = templateDirectory(read())
   for (const psm of ['flux.ai.gateway', 'flux.ai.audit', 'flux.ai.worker', 'flux.ai.delivery']) assert.ok(directory.has(psm))
@@ -194,11 +196,11 @@ test('the initial template dialog offers three ways to add PSMs without preselec
 test('an empty workspace can define a template without starting an analysis', () => {
   const state = {...read(), assets:[], batches:[]}
   const fresh = templateDialog(state)
-  assert.match(fresh, /模板名称/)
-  assert.match(fresh, /模板 ID/)
+  assert.match(fresh, /环境名称/)
+  assert.match(fresh, /环境 ID/)
   assert.match(fresh, /搜索 PSM/)
   assert.ok(templateDirectory(state).has('flux.ai.gateway'))
-  assert.doesNotMatch(fresh, /暂无可用的 PSM|前往 PSM 环境资产|开始分析/)
+  assert.doesNotMatch(fresh, /暂无可用的 PSM|前往 PSM 环境资产|前往单 PSM 环境|开始分析/)
 })
 
 test('the searchable template directory includes registered services but excludes middleware', () => {
@@ -317,11 +319,11 @@ test('template and analysis share the empty service picker and bulk input, with 
     assert.doesNotMatch(group, /可分析|无法识别|已分析|已合并/)
   }
   assert.match(analysis, /disabled="">开始分析/)
-  assert.doesNotMatch(template, /添加到模板/)
+  assert.doesNotMatch(template, /添加到环境|添加到模板/)
   const filled = renderToStaticMarkup(createElement(TemplateImport, {
     state, draft: {...emptyImport, source:'bulk', text:'flux.ai.gateway'}, selected: new Set(), options: [],
   }))
-  assert.match(filled, /添加到模板/)
+  assert.match(filled, /添加到环境/)
   assert.doesNotMatch(template, /开始分析|<dialog/)
 })
 

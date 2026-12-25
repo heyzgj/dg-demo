@@ -1,0 +1,141 @@
+.env-files {
+  --reader-bar: 48px;
+  --line-gutter: 50px;
+}
+.env-files .pf-file-viewer {
+  height: clamp(380px, calc(100dvh - 320px), 820px);
+}
+.env-files .pf-file-list > div > button {
+  font-weight: 550;
+}
+.env-files .pf-file-list button[data-selected] {
+  color: var(--pf-green);
+}
+.env-files .pf-file-list button span,
+.env-files .pf-file-reader header code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.env-change {
+  margin-inline-start: auto;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pf-green);
+}
+.env-files .pf-file-reader header {
+  gap: var(--pf-field-gap);
+  padding-inline: var(--dialog-inset);
+}
+.env-files .pf-file-reader header code {
+  margin-inline-end: auto;
+}
+.env-files .pf-file-reader .pf-btn {
+  flex: none;
+}
+.env-files .psm-source-link {
+  font: inherit;
+  color: var(--pf-green);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+}
+.env-files .psm-source-link:hover {
+  text-decoration-color: currentColor;
+}
+.env-files .art-code-line > i {
+  min-width: var(--line-gutter);
+}
+.env-files .art-code-line > span {
+  white-space: pre;
+}
+.env-editor {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+.env-files .env-editor textarea,
+.env-lines {
+  margin: 0;
+  padding-block: 15px 22px;
+  font: var(--pf-body-size)/var(--pf-code-line) var(--pf-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  tab-size: 2;
+}
+.env-lines {
+  overflow: hidden;
+  user-select: none;
+  flex: none;
+  min-width: var(--line-gutter);
+  padding-inline: 6px 14px;
+  color: var(--pf-muted);
+  text-align: right;
+  font-size: var(--pf-caption-size);
+}
+.env-files .env-editor textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding-inline: 0 16px;
+  color: var(--pf-text);
+  background: transparent;
+  border: none;
+  overscroll-behavior: contain;
+}
+.env-files .env-editor textarea:focus-visible {
+  outline: 0;
+}
+.env-editor:focus-within {
+  box-shadow: inset 0 0 0 1px var(--pf-green);
+}
+.env-editor:has([aria-invalid='true']) {
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+.env-files .pf-file-reader footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-field-gap);
+  padding: 10px var(--dialog-inset);
+  border-top: 1px solid var(--pf-line);
+}
+.env-files .pf-file-reader footer > span {
+  flex: 1 1 155px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 0 0;
+  font-size: var(--pf-caption-size);
+  overflow-wrap: anywhere;
+}
+.env-files footer [role='status'] {
+  color: var(--pf-muted);
+}
+.env-files footer svg {
+  flex: none;
+}
+@media (max-width: 680px) {
+  .env-files {
+    --line-gutter: 38px;
+  }
+  .env-files .pf-file-viewer {
+    height: clamp(490px, 74dvh, 760px);
+  }
+  .env-files .psm-directory h3 {
+    display: none;
+  }
+  .env-files .pf-file-list {
+    max-height: min(168px, 23dvh);
+  }
+  .env-files .pf-file-reader footer {
+    justify-content: flex-end;
+  }
+  .env-files .env-lines {
+    padding-right: 10px;
+  }
+}

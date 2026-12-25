@@ -66,6 +66,7 @@ function summarize(row: InstanceRecord, state: DemoState): RuntimeSummary {
       psms,
       label: template ? template.name : (templateId ?? psms.join('、')),
       templateId: template ? template.id : undefined,
+      ...(task.templateSnapshot?.environment && {environmentVersion: sb.templateRef?.version}),
     },
   }
 }

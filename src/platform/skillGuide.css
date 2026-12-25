@@ -77,7 +77,7 @@
   .sk-frame .sk-main { padding-left:24px;}
   .sk-frame .sk-hero {grid-template-columns:422px minmax(0,1fr);}
   .guide-examples {width:calc(100% - 46px);}
-  .sk-frame .sk-actions .sk-copy {min-width:154px; padding-inline:11px; gap:7px;}
+  .sk-frame .sk-actions .sk-copy {min-width:158px; padding-inline:11px; gap:7px;}
   .sk-frame .sk-actions .qs-act {padding-inline:10px 2px; min-width:106px;}
   .sk-frame .sk-hero .sk-market {margin-left:13px;}
   .sk-frame .sk-actions .qs-choose {width:28px;}

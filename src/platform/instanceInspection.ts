@@ -19,7 +19,7 @@ export interface InspectionItem {
   fileReference?: string
   file?: RunFile
 }
-const middlewareKinds = new Set(['mock-mid', 'MySQL', 'Redis', 'MongoDB', 'BMQ', 'RocketMQ'])
+const middlewareKinds = new Set(['mock-mid', 'MySQL', 'Redis', 'MongoDB', 'BMQ', 'RocketMQ', 'TCC'])
 
 export function resourceStatus(item: InspectionItem): ProductState | undefined {
   const { kind, state, ready } = item
@@ -69,7 +69,24 @@ function serviceItem(service: Service): InspectionItem {
 export function inspectInstance(row: InstanceRecord) {
   const sb = row.sandbox
   const resources = sb.services.map(serviceItem)
-  if (sb.db && sb.db !== '未记录') {
+  // A group run records the middleware of the exact release used at startup.
+  // Older demos only recorded a database identifier on the sandbox.
+  if (sb.templateRef?.version && row.task.templateSnapshot?.environment) {
+    const stopped = sb.status === 'reclaimed'
+    const started = !row.historical && sb.status === 'running' && sb.readiness === 'ready'
+    const seen = new Set<string>()
+    for (const release of sb.baselines ?? []) {
+      for (const resource of release.resourceDefinitions ?? []) {
+        if (resource.kind === 'TCE' || seen.has(resource.name)) continue
+        seen.add(resource.name)
+        resources.push({
+          name: resource.name, kind: resource.kind, target: sb.id,
+          state: stopped ? 'stopped' : started ? 'running' : '',
+          ready: started || undefined, fields: { 绑定实例: sb.id }, detail: '',
+        })
+      }
+    }
+  } else if (sb.db && sb.db !== '未记录') {
     resources.push({
       name: sb.db,
       kind: 'MySQL',

@@ -3,6 +3,7 @@ import { Activity, Box, ChevronDown, CircleGauge, Globe2, Search, Server, Shield
 import { assetDirectoryRows } from './platform/catalog'
 import { listRuntimeInstances } from './platform/instanceRuntime'
 import { visibleTemplates } from './engine'
+import { members } from './environment'
 import type { DemoState } from './types'
 import { bitsEntityHref } from './bitsEntityLinks'
 
@@ -25,10 +26,16 @@ export function SandboxSearch({ state }: { state: DemoState }) {
   const [open, setOpen] = useState(false)
   const term = query.trim().toLowerCase()
   const entries = term && open ? [
-    ...assetDirectoryRows(state).map(({item}) => ({name: item.psm, kind: 'PSM', href: bitsEntityHref('assets', item.psm)})),
-    ...visibleTemplates(state).map(t => ({name: t.name, kind: '环境模板', href: bitsEntityHref('templates', t.id)})),
-    ...listRuntimeInstances(state).map(i => ({name: i.id, kind: '实例', href: bitsEntityHref('instances', i.id)})),
-  ].filter(r => r.name.toLowerCase().includes(term)).slice(0, 8) : []
+    ...assetDirectoryRows(state).map(({ item }) => ({
+      name: item.psm, kind: '单 PSM 环境', aliases: [], href: bitsEntityHref('assets', item.psm),
+    })),
+    ...visibleTemplates(state).filter(t => members(t).length > 1).map(t => ({
+      name: t.name, kind: '多 PSM 环境', href: bitsEntityHref('templates', t.id),
+      aliases: [t.id, t.definition?.description ?? '', ...members(t)],
+    })),
+    ...listRuntimeInstances(state).map(i => ({name: i.id, kind: '实例', aliases: [], href: bitsEntityHref('instances', i.id)})),
+  ].filter(r => r.name.toLowerCase().includes(term) ||
+    r.aliases.some(value => value.toLowerCase().includes(term))).slice(0, 8) : []
   function close() { setOpen(false); setQuery('') }
   return <div className="bits-search" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) close() }}
     onKeyDown={e => { if (e.key === 'Escape') close() }}>

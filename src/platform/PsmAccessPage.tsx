@@ -5,9 +5,9 @@ import type { DemoState } from '../types'
 import { StatusIndicator } from './ui'
 import { WorkPage } from './workflow'
 
-type Props = { state: DemoState; psm: string; usageOnly?: boolean; back: () => void }
+type Props = { state: DemoState; psm: string; usageOnly?: boolean; groupName?:string; back: () => void }
 
-export function PsmAccessPage({ state, psm, usageOnly, back }: Props) {
+export function PsmAccessPage({ state, psm, usageOnly, groupName, back }: Props) {
   const [error, setError] = useState('')
   const missing = missingPsmPermissions(state, psm, usageOnly)
   function apply(use: boolean) {
@@ -21,7 +21,7 @@ export function PsmAccessPage({ state, psm, usageOnly, back }: Props) {
   }
 
   return (
-    <WorkPage title="权限申请" back={back} backLabel={usageOnly ? 'PSM 环境资产' : '返回 PSM 详情'}
+    <WorkPage title="权限申请" back={back} backLabel={groupName ? '返回环境 · '+groupName : usageOnly ? '单 PSM 环境' : '返回 PSM 详情'}
       className="psm-access-page" subtitle={psm}>
       <div aria-live="polite">
         {missing.map(({ scope, request }) => {

@@ -1,14 +1,15 @@
+import { envStatus, singleFilter, statusOptions } from './environment'
 import { analysisStatus } from './platform/psmAnalysis'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, Plus, X } from 'lucide-react'
-import { useDemo } from './engine'
+import { useDemo, visibleTemplates } from './engine'
 import { Favorites, useFavorites } from './platform/AssetFavorites'
 import { AssetFilter } from './platform/AssetFilter'
 import { templateServices } from './platform/templateReferences'
 import { directoryObject, approvedIntakeRequest, classifyIntake, isIntakeSelectable } from './psmIntake'
 import { PsmAccessPage } from './platform/PsmAccessPage'
 import { AssetDetail } from './platform/PsmDetail'
-import { TemplateDetail } from './platform/TemplateDetail'
+import { EnvironmentDetail } from './platform/EnvironmentDetail'
 import { TemplateCreate } from './platform/TemplateCreate'
 import { BatchCreate } from './platform/BatchFlow'
 import { PlatformDialog } from './platform/PlatformDialog'
@@ -20,7 +21,6 @@ import { DirectoryPagination, pageSizes } from './platform/DirectoryPagination'
 import { AssetTable, TemplateTable } from './platform/Lists'
 import {
   assetDirectoryRows,
-  assetFilters,
   updatedTime,
 } from './platform/catalog'
 import { creatingId } from './platform/runtimeExamples'
@@ -33,6 +33,7 @@ import { Empty, SearchBox, Select } from './platform/ui'
 import type { Section } from './platform/ui'
 import { WorkPage } from './platform/workflow'
 import './platform.css'
+import './platform/environments.css'
 
 type Props = {
   onStart: (prompt: string) => void
@@ -45,21 +46,22 @@ type Props = {
   onNavigate?: (section: Section, target?: string, replace?: boolean) => void
 }
 const directories = {
-  assets: { label: 'PSM 环境资产', search: '搜索 PSM' },
-  templates: { label: '环境模板', search: '搜索模板名称、ID 或 PSM' },
+  assets: { label: '单 PSM 环境', search: '搜索 PSM' },
+  templates: { label: '多 PSM 环境', search: '搜索名称、ID、PSM 或用途' },
   instances: { label: '实例列表', search: '搜索实例 ID 或创建者' },
 } as const
 type DirectoryView = { query: string; scope: string; filter: string; page: number; pageSize: number }
 const initialDirectoryView: DirectoryView = { query: '', scope: 'all', filter: 'all', page: 1, pageSize: 10 }
-const listFilters = { psm: assetFilters, instance: instanceFilters, template: [] }
+const listFilters = { psm: statusOptions, instance: instanceFilters, template: statusOptions }
 function savedListView(owner: string, kind: keyof typeof listFilters): DirectoryView {
   try {
     const saved = JSON.parse(sessionStorage.getItem('sandbox.bits.review.' + kind + '-list.' + owner) ?? 'null')
     const filters = listFilters[kind]
     const raw = saved?.filter
-    const filter = kind === 'instance' ? instanceFilterValue(raw)
+    const mapped = kind === 'instance' ? instanceFilterValue(raw)
       : kind === 'psm' && raw !== 'all' && typeof raw === 'string' && !filters.some(([value]) => value === raw)
-        ? analysisStatus(raw) : raw
+        ? (raw==='in-progress' ? raw : analysisStatus(raw)) : raw
+    const filter = mapped === 'in-progress' && kind==='psm' ? 'running' : mapped
     if (typeof saved?.query === 'string') {
       return {
         query: saved.query,
@@ -109,7 +111,13 @@ export default function Platform({ internalPreview, section: routeSection, onSec
   useEffect(() => {
     if (directoryTarget) onNavigate?.(section === 'records' ? 'assets' : section, undefined, true)
     else if (legacyTarget) onNavigate?.('assets', legacyTarget, true)
-    else if (currentTarget !== routeTarget) onNavigate?.('assets', currentTarget, true)
+    else if (currentTarget !== routeTarget) {
+      const query = new URLSearchParams(routeTarget?.split('?')[1])
+      const group = query.get('template')
+      if (group && query.get('request')==='access' && !new URLSearchParams(currentTarget?.split('?')[1]).has('request'))
+        onNavigate?.('templates', group, true)
+      else onNavigate?.('assets', currentTarget, true)
+    }
   }, [directoryTarget, section, legacyTarget, currentTarget, routeTarget, onNavigate])
   const listKind = section === 'templates' ? 'template' : section === 'instances' ? 'instance' : 'psm'
   const listKey = listKind + '-list.' + state.user
@@ -178,7 +186,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
   useEffect(() => {
     root.current?.scrollTo({ top: 0 })
   }, [section, scrollTarget, state.user, resultsId])
-  const allTemplates = state.templates
+  const allTemplates = visibleTemplates(state)
   const assetRows = useMemo(() => assetDirectoryRows(state), [state])
   const findAsset = (psm?: string) =>
     state.assets.find(a => a.psm === psm) ?? assetRows.find(r => r.item.psm === psm)?.item
@@ -212,11 +220,12 @@ export default function Platform({ internalPreview, section: routeSection, onSec
       scope === 'batch' ? batchPsms?.has(id) : scope === 'favorites' ? favorites.ids.has(id) : scope === 'managed' ? managed : true
     const assets = assetRows.filter(({ item, analysisStatus }) =>
       inScope(item.psm, item.createdBy === state.user) &&
-      (savedView.filter === 'all' || analysisStatus === savedView.filter) && matches(item.psm),
+      (savedView.filter === 'all' || singleFilter(item,analysisStatus) === savedView.filter) && matches(item.psm),
     )
     const templates = allTemplates
-      .filter(item => inScope(item.id, item.owner === state.user) &&
-        (matches(item.name) || matches(item.id) || templateServices(item).some(ref => matches(ref.psm))))
+      .filter(item => templateServices(item).length > 1 && inScope(item.id, item.owner === state.user) &&
+        (savedView.filter==='all' || savedView.filter===envStatus(item)) &&
+        (matches(item.name) || matches(item.id) || matches(item.definition?.description ?? "") || templateServices(item).some(ref => matches(ref.psm))))
       .sort((a, b) => updatedTime(b) - updatedTime(a))
     const filteredInstances = directory === 'instances'
       ? filterRuntimeInstances(instances, savedView.query, savedView.filter)
@@ -235,8 +244,8 @@ export default function Platform({ internalPreview, section: routeSection, onSec
       <>
         <SkillHub key={state.user} notify={notify} onStart={onStart} />
         <div className="pf-section-bar">
-          <div role="tablist" aria-label="资产类型">
-            {(['assets', 'templates', 'instances'] as const).map((s) => {
+          <div role="tablist" aria-label="环境类型">
+            {(['templates', 'assets', 'instances'] as const).map((s) => {
               const { label } = directories[s]
               return (
                 <button
@@ -261,14 +270,14 @@ export default function Platform({ internalPreview, section: routeSection, onSec
               ? <Select label="按状态筛选" value={savedView.filter}
                   onChange={filter => changeListView({ ...savedView, page: 1, filter })}
                   options={instanceFilters} renderOption={statusFilterOption} />
-              : <AssetFilter key={listKey} templates={directory === 'templates'}
+              : <AssetFilter key={listKey}
                   scope={scope} filter={savedView.filter}
                   onChange={(scope, filter) => changeListView({ ...savedView, page: 1, scope, filter })} />}
             {directory !== 'instances' && (
               <button type="button" className="pf-btn primary pf-create-action" aria-haspopup="dialog"
                 onClick={() => setCreating(directory)}>
                 <Plus size={15} aria-hidden="true" />
-                {directory === 'templates' ? '创建模板' : '添加 PSM'}
+                {directory === 'templates' ? '创建多 PSM 环境' : '创建单 PSM 环境'}
               </button>
             )}
           </div>
@@ -289,13 +298,13 @@ export default function Platform({ internalPreview, section: routeSection, onSec
             {!count && directory !== 'instances' && (
               <Empty title={q || savedView.filter !== 'all' ? '暂无匹配结果'
                 : (scope === 'favorites' ? '暂无收藏的' : scope === 'managed' ? '暂无管理的' : '暂无') +
-                  (directory === 'templates' ? '环境模板' : ' PSM 环境资产')} />
+                  (directory === 'templates' ? '多 PSM 环境' : ' 单 PSM 环境')} />
             )}
           </div>
           <footer className="pf-table-foot">
             <span>
               共 {count}{' '}
-              {directory === 'assets' ? '项 PSM 资产' : directory === 'templates' ? '个模板' : '个实例'}
+              {directory === 'instances' ? '个实例' : '个环境'}
             </span>
             <DirectoryPagination page={page} pages={pages} pageSize={pageSize}
               onPage={page => changeListView({ ...savedView, page })}
@@ -309,8 +318,10 @@ export default function Platform({ internalPreview, section: routeSection, onSec
   if (!selected) content = list()
   else if (usePsm)
     content = <PsmAccessPage state={state} psm={usePsm} usageOnly back={close} />
-  else if (asset && originParams.get('request') === 'access')
-    content = <PsmAccessPage state={state} psm={asset.psm} back={() => showAccessPage(false)} />
+  else if (section==='assets' && assetPsm && originParams.get('request')==='access' &&
+    (asset || directoryObject(state,assetPsm)?.kind==='service'))
+    content = <PsmAccessPage state={state} psm={assetPsm} groupName={sourceTemplate ? sourceTemplate.name : undefined}
+      back={sourceTemplate ? ()=>nav('templates',sourceTemplate.id) : asset ? () => showAccessPage(false) : close} />
   else if (iamTarget)
     content = (
       <IamPermissionPage
@@ -352,20 +363,18 @@ export default function Platform({ internalPreview, section: routeSection, onSec
         requestAccess={() => showAccessPage(true)}
         onRetry={() => setPreheat('assets')}
         close={sourceTemplate ? () => nav('templates', templateTarget(sourceTemplate.id, view)) : returnToInstance ?? returnToBatch ?? close}
-        backLabel={sourceTemplate ? '返回模板 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : 'PSM 环境资产'}
+        backLabel={sourceTemplate ? '返回环境 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : '单 PSM 环境'}
         notify={notify}
       />
     )
   else if (template)
     content = (
-      <TemplateDetail
+      <EnvironmentDetail
         key={state.user + '/' + template.id}
-        template={template}
-        hasAsset={psm => assetRows.some(row => row.item.psm === psm)}
+        obj={template}
+        onAccess={psm=>nav('assets',psm+'?request=access&template='+template.id)}
         close={returnToInstance ?? close}
-        backLabel={returnToInstance ? '返回实例' : undefined}
-        view={view}
-        onViewChange={patch => nav('templates', templateTarget(template.id, { ...view, ...patch }), true)}
+        backLabel={returnToInstance ? '返回实例' : '多 PSM 环境'}
         notify={notify}
       />
     )
@@ -377,7 +386,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
     content = (
       <WorkPage title={referringTemplate ? '资产不可用' : '记录不可用'}
         subtitle={referringTemplate ? assetPsm : '该记录不存在，或当前身份无访问权限。'}
-        back={goBack} backLabel={referringTemplate ? '返回模板 · ' + referringTemplate.name : returnToInstance ? '返回实例' : undefined}>
+        back={goBack} backLabel={referringTemplate ? '返回环境 · ' + referringTemplate.name : returnToInstance ? '返回实例' : undefined}>
         {!referringTemplate && !returnToInstance && <button className="pf-btn" onClick={goBack}>返回资产管理</button>}
       </WorkPage>
     )
@@ -387,13 +396,11 @@ export default function Platform({ internalPreview, section: routeSection, onSec
       <div className="pf-main"><Favorites.Provider value={favorites}>{content}</Favorites.Provider></div>
       {atDirectory && directory === 'templates' && creating === directory && (
         <TemplateCreate key={state.user} state={state} close={() => setCreating(undefined)}
-          onCreated={(id, count) => {
+          onCreated={(id, submitted) => {
             setCreating(undefined)
             changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
             nav('templates', id)
-            if (count === null) notify('模板已创建，预分析未提交。启动沙箱时将按需分析。', 5000)
-            else if (count) setPreheat('templates')
-            else if (count === 0) notify('模板已创建')
+            if (submitted) setPreheat('templates')
           }} />
       )}
       {atDirectory && directory === 'assets' && (creating === directory || resume) && (
@@ -412,7 +419,7 @@ export default function Platform({ internalPreview, section: routeSection, onSec
       {preheat && (
         <PlatformDialog
           className="pf-preheat"
-          title={preheat === 'templates' ? '模板已创建' : '已提交 PSM 预热'}
+          title={preheat === 'templates' ? '已提交环境分析' : '已提交 PSM 预热'}
           close={() => setPreheat(undefined)}
           actions={
             <button type="button" className="pf-btn primary" data-initial-focus onClick={() => setPreheat(undefined)}>
@@ -420,7 +427,9 @@ export default function Platform({ internalPreview, section: routeSection, onSec
             </button>
           }
         >
-          PSM 预热时间比较长，后续会通过飞书通知结果。
+          {preheat==='templates'
+            ? '将一起分析这些服务的依赖、数据和流量规则，并验证环境能否启动。分析耗时较长，可以离开页面，完成后会通过飞书通知你。'
+            : 'PSM 预热时间比较长，后续会通过飞书通知结果。'}
         </PlatformDialog>
       )}
       {toast && (

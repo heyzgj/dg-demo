@@ -220,10 +220,13 @@
   width: 1px;
   background: var(--divider);
 }
-.sk-actions .sk-copy[data-done='true'] {
-  gap: 6px;
+.sk-handoff {
+  position: absolute;
+  margin-top: 10px;
+  max-width: calc(100% - var(--heroPad));
   font-size: 12px;
-  padding: 0 9px;
+  line-height: 18px;
+  color: var(--copy);
 }
 .sk-reel {
   width: 22px;
@@ -273,22 +276,14 @@
   background: var(--pf-surface);
   color: var(--pf-text);
   position: absolute;
-  bottom: calc(100% + 8px);
   border-radius: 6px;
   padding: 8px 13px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--pf-line);
   box-shadow: 0 3px 15px #10193012;
   font-size: 12px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.sk-manual {
   width: min(350px, 80vw);
-  display: block;
   left: 0;
   top: calc(100% + 6px);
-  bottom: auto;
   z-index: 4;
 }
 .sk-manual p {
@@ -300,13 +295,23 @@
 .sk-manual textarea {
   width: 100%;
   font-size: 13px;
-  min-height: 140px;
+  min-height: 84px;
+  resize: vertical;
   background: var(--pf-quiet);
   color: var(--pf-text);
   padding: 10px;
   border: 0;
 }
 
+@container (max-width:786px) {
+  .sk-handoff {
+    position: static;
+    max-width: none;
+  }
+  .sk-handoff:empty {
+    margin: 0;
+  }
+}
 @container (max-width:720px) {
   .sk-hero {
     display: block;

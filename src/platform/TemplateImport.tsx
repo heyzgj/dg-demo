@@ -101,7 +101,7 @@ export function TemplateImport({
             </button>
           )}
           <button className="pf-text-btn tc-append" type="button" disabled={!items.length} onClick={submit}>
-            {source === 'tree' ? `添加 ${picked.length} 个 PSM` : '添加到模板'}
+            {source === 'tree' ? `添加 ${picked.length} 个 PSM` : '添加到环境'}
           </button>
         </div>
       )}

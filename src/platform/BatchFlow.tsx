@@ -209,14 +209,14 @@ export function BatchCreate({
   return (
     <PlatformDialog
       className="pf-intake"
-      title="添加 PSM"
+      title="创建单 PSM 环境"
       close={cancel}
       actions={
         <>
           {(bulk || pending.length > 0) && (
             <span className="pf-dialog-hint" aria-live="polite">
               {bulk || pending.length > 1
-                ? '批量分析耗时较久，完成后会飞书通知你。'
+                ? '每个 PSM 分别创建一个环境，完成后会通过飞书通知你。'
                 : '分析完成后会飞书通知你。'}
             </span>
           )}
@@ -306,7 +306,7 @@ export function BatchDetail({
       title="本次接入"
       subtitle={batch.created + ' · ' + counts}
       back={close}
-      backLabel="PSM 环境资产"
+      backLabel="单 PSM 环境"
       actions={
         active > 0 && (
           <button className="pf-text-btn" onClick={() => actions.fastForwardBatch(batch.id)}>

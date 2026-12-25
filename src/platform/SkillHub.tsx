@@ -75,7 +75,7 @@ function Install({
           setOpen(false)
           launch()
         }}
-        title={agent === 'Flux' ? '在 Demo 对话中预填首次验证指令' : '复制指令并打开 TRAE 国内版，在项目中粘贴发送'}
+        title={agent === 'Flux' ? '用示例项目体验首次验证' : '复制指令并打开 TRAE 国内版，在项目会话中粘贴发送'}
         aria-label={'在 ' + agent + ' 中开始'}
       >
         在 <img src={icons[agent]} alt="" />{agent} 中开始
@@ -130,26 +130,20 @@ function AgentReel() {
 
 export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt: string) => void }) {
   const [agent, setAgent] = useState<Agent>('Flux')
-  const [feedback, setFeedback] = useState<'copied' | 'manual' | null>(null)
-  const copied = feedback === 'copied'
+  const [feedback, setFeedback] = useState<'copied' | 'trae' | 'manual' | null>(null)
+  const copied = feedback === 'copied' || feedback === 'trae'
 
   useEffect(() => {
     if (!feedback || feedback === 'manual') return
-    const timer = window.setTimeout(() => setFeedback(null), 2100)
+    const timer = window.setTimeout(() => setFeedback(null), 9000)
     return () => window.clearTimeout(timer)
   }, [feedback])
 
-  async function launch() {
-    if (agent === 'Flux') return onStart(task)
-    // The app registers a launcher. Keep the prompt in the clipboard, out of the URL.
-    if (await copyValue(task, () => setFeedback('manual'), null)) {
-      setFeedback('copied')
-      window.location.href = 'trae-cn://'
-    }
-  }
-
-  async function copy() {
-    if (await copyValue(task, () => setFeedback('manual'), null)) setFeedback('copied')
+  async function copy(launchTrae = false) {
+    if (!(await copyValue(task, () => setFeedback('manual'), null))) return
+    setFeedback(launchTrae ? 'trae' : 'copied')
+    // The app launcher has no project context. Keep the prompt on the clipboard.
+    if (launchTrae) window.location.href = 'trae-cn://'
   }
 
   return (
@@ -158,9 +152,9 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
         <div className="sk-main">
           <h1>Agent-first 的业务仿真沙箱</h1>
           <p>
-            <span>让 Agent 启动 TCE 服务和中间件，准备数据、配置流量，</span>
+            <span>单 PSM 环境适合快速验证一个服务的改动。</span>
             <span>
-              在隔离环境中复现问题，验证代码改动。{' '}
+              多 PSM 环境适合跨服务联调和回归测试。{' '}
               <a className="sk-link sk-docs" href={docsUrl} target="_blank" rel="noopener noreferrer">
                 使用文档
                 <ArrowUpRight size={14} aria-hidden="true" />
@@ -170,7 +164,7 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
           <div className="sk-actions">
             <Install
               agent={agent}
-              launch={launch}
+              launch={() => agent === 'Flux' ? onStart(task) : copy(true)}
               choose={(name) => {
                 setAgent(name)
                 setFeedback(null)
@@ -181,10 +175,10 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
               aria-label="复制指令到 Agent"
               className="sk-copy"
               data-done={copied}
-              onClick={copy}
+              onClick={() => copy()}
               title={task}
             >
-              <span aria-live="polite">{copied ? '已复制，请粘贴到 Agent' : '复制指令到 Agent'}</span>
+              <span aria-live="polite">{copied ? '已复制指令' : '复制指令到 Agent'}</span>
               {copied ? <Check size={16} strokeWidth={2.2} /> : <AgentReel />}
             </button>
             <a className="sk-link sk-market" href={marketUrl} target="_blank" rel="noopener noreferrer">
@@ -192,14 +186,21 @@ export function SkillHub({ notify, onStart }: { notify: Notify; onStart: (prompt
               <ArrowUpRight size={14} aria-hidden="true" />
             </a>
             {feedback === 'manual' && (
-              <div className="sk-manual">
+              <div className="sk-manual" onKeyDown={e => {
+                if (e.key === 'Escape') setFeedback(null)
+              }}>
                 <button type="button" aria-label="关闭" onClick={() => setFeedback(null)}>
                   <X size={14} />
                 </button>
-                <p>选中指令后复制</p>
-                <textarea readOnly value={task} autoFocus onFocus={(e) => e.currentTarget.select()} />
+                <p>请手动复制到项目会话。未打开项目时，请补充要验证的 PSM。</p>
+                <textarea aria-label="首次验证指令" readOnly value={task} autoFocus onFocus={(e) => e.currentTarget.select()} />
               </div>
             )}
+          </div>
+          <div className="sk-handoff" role="status">
+            {copied && (feedback === 'trae'
+              ? '在 TRAE 项目中粘贴发送。若未启动，请手动打开 TRAE。'
+              : '粘贴到项目会话。没有打开项目时，请补充要验证的 PSM。')}
           </div>
         </div>
         <SkillGuide notify={notify} />

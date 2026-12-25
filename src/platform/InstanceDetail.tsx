@@ -133,7 +133,7 @@ function Resources({
             const status = resourceStatus(item) ?? 'unknown'
             return <tr key={item.kind + '/' + item.name}>
               <td>{item.kind === 'TCE'
-                ? <button className="bd-link" onClick={() => openAsset(item.name)} title="查看 PSM 环境资产">{item.name}</button>
+                ? <button className="bd-link" onClick={() => openAsset(item.name)} title={model.source.environmentVersion ? '查看该实例的配置快照' : '查看单 PSM 环境'}>{item.name}</button>
                 : item.name}</td>
               <td>{item.kind}</td>
               <td>{known(item.fields['实际版本']) ?? '—'}</td>
@@ -232,7 +232,7 @@ export function InstanceDetail({
           )}
           {template && onTemplate && (
             <button className="bd-link ins-source" onClick={() => onTemplate(template.id)}>
-              {template.name || template.id}
+              {template.name || template.id}{model.source.environmentVersion && ' · ' + model.source.environmentVersion}
             </button>
           )}
         </div>
@@ -259,7 +259,7 @@ export function InstanceDetail({
       <section aria-label={active} role="tabpanel">
         {section
           ? <EnvironmentDocument state={state} model={model} section={section} onRetry={retry} />
-          : <Resources model={model} query={resourceQuery} onRetry={retry} openAsset={onAsset} />}
+          : <Resources model={model} query={resourceQuery} onRetry={retry} openAsset={model.source.environmentVersion ? () => change({ ...clearFilters, tab: 'Config' }) : onAsset} />}
       </section>
       {!notify && notice && (
         <p role="status" className="pf-help">

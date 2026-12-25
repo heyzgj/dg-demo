@@ -53,12 +53,15 @@ function forBatch(batch: Batch): Card {
   }
 }
 
-export function PreheatNotice({ source, open, navigate }: {
-  source: Batch | (NonNullable<Note['analysis']> & { progress: Progress })
+export function PreheatNotice({ source, open, navigate, failed }: {
+  failed?: boolean
+  source: Batch | NonNullable<Note['environment']> | (NonNullable<Note['analysis']> & { progress: Progress })
   open: () => void
   navigate: (path: string) => void
 }) {
-  const card = 'items' in source ? forBatch(source) : forAgent(source.progress, !!source.failurePath)
+  const card:Card = 'path' in source ? {
+    title:source.title, subject:source.name, tone:failed?'error':'success', detail:source.detail, action:'查看环境',
+  } : 'items' in source ? forBatch(source) : forAgent(source.progress, !!source.failurePath)
   const Icon = card.tone === 'info' ? Clock3 : card.tone === 'success' ? CircleCheck : CircleAlert
   const extra = card.secondary
   return (

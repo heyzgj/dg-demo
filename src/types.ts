@@ -34,6 +34,7 @@ export interface AnalysisJob {
   refs?: Service[]
 }
 export interface Asset {
+  environment?: import('./environment').Environment
   versions?: AssetVersion[]
   createdBy?: User
   updatedAtMs?: number
@@ -103,6 +104,7 @@ export interface TemplateRequest {
   message: string
 }
 export interface Template {
+  environment?: import('./environment').Environment
   demoScenario?: 'save-route'
   definition?: TemplateDefinition
   updatedAtMs?: number
@@ -403,6 +405,7 @@ export interface Batch {
   tick: number
 }
 export interface Note {
+  environment?: {owner:User; path:string; name:string; title:string; detail:string}
   intakeAccessId?: string
   useAccessId?: string
   failed?: boolean

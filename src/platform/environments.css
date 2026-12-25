@@ -1,0 +1,216 @@
+.pf-toolbar:has(.env-scopes) {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.env-scopes {
+  display: inline-flex;
+  align-items: center;
+  order: -1;
+  padding: 3px;
+  height: var(--pf-control-height);
+  background: var(--pf-quiet);
+  border-radius: var(--pf-control-radius);
+}
+.env-scopes button {
+  font-size: var(--pf-body-size);
+  color: var(--pf-muted);
+  height: 100%;
+  padding: 0 13px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.env-scopes button:hover {
+  color: var(--pf-text);
+}
+.env-scopes button[aria-pressed='true'] {
+  background: var(--pf-surface);
+  color: var(--pf-green);
+  outline: 1px solid var(--pf-line);
+  font-weight: 500;
+}
+.pf-list .pf-assets-table th:nth-child(2) {
+  width: 16%;
+}
+.pf-list .env-groups th:is(:nth-child(2), :nth-child(3)) {
+  width: clamp(108px, 11%, 144px);
+}
+.pf-list .env-groups th:nth-child(4) {
+  width: clamp(108px, 12%, 148px);
+}
+.pf-list .env-groups.pf-table th:nth-child(5) {
+  width: clamp(138px, 15%, 198px);
+}
+.pf-list .env-groups.pf-table th:last-child {
+  width: clamp(144px, 14%, 168px);
+}
+.env-detail .psm-title {
+  flex-wrap: wrap;
+}
+.env-detail .psm-title-line .pf-actions {
+  gap: 8px;
+}
+.env-detail .psm-title-line .pf-btn,
+.env-detail .bd-workbar .pf-btn {
+  gap: 6px;
+}
+.env-detail .bd-workbar {
+  align-items: center;
+  margin: 20px 0 16px;
+  border-bottom: 1px solid var(--pf-line);
+}
+.env-detail .bd-workbar > .pf-btn {
+  margin-bottom: 4px;
+}
+.env-detail .bd-tabs {
+  min-width: 0;
+  overflow-x: auto;
+}
+.env-detail .bd-tabs button {
+  white-space: nowrap;
+}
+.env-description {
+  margin: 8px 0;
+  font-size: var(--pf-body-size);
+  color: var(--pf-muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.env-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--pf-body-size);
+  line-height: 1.6;
+  color: var(--pf-green);
+  padding: 12px 16px;
+  margin: 18px 0;
+  background: var(--bits-selected);
+  border-radius: var(--pf-panel-radius);
+}
+.env-job svg {
+  flex: none;
+}
+.env-job strong {
+  font-weight: 560;
+}
+.env-job span {
+  color: var(--pf-muted);
+  margin-left: 12px;
+}
+.env-job button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.env-job.failed {
+  background: var(--pf-quiet);
+  color: var(--red);
+}
+.env-members h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 22px 0 12px;
+}
+.env-resource-tools {
+  margin-bottom: 12px;
+}
+.env-updates td:nth-child(3) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.env-updates th:not(:nth-child(3)) {
+  width: 125px;
+}
+.env-updates th:last-child {
+  width: 172px;
+}
+.env-updates td {
+  height: 44px;
+}
+@media (max-width: 1180px) {
+  .pf-toolbar .env-scopes button {
+    padding-inline: 10px;
+  }
+  .pf-toolbar:has(.env-scopes) .pf-search {
+    width: clamp(180px, 21vw, 245px);
+  }
+  .pf-list .env-groups.pf-table :is(th, td):not(:first-child) {
+    padding-inline: 12px;
+  }
+  .pf-list .env-groups.pf-table th:is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    width: 96px;
+  }
+}
+@media (max-width: 760px) {
+  .pf-toolbar:has(.env-scopes) .pf-search {
+    order: 1;
+    flex: 1 1 60%;
+  }
+  .pf-toolbar:has(.env-scopes) .pf-select {
+    order: 2;
+  }
+  .pf-toolbar:has(.env-scopes) .pf-btn {
+    order: -1;
+  }
+  .env-job span {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+.env-group-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.pf-list .env-groups td:first-child {
+  padding-block: 8px;
+}
+.env-group-name .pf-entity {
+  justify-self: start;
+  max-width: 100%;
+  text-align: left;
+}
+.env-group-name small {
+  font-size: var(--pf-caption-size);
+  line-height: 18px;
+  color: var(--pf-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.env-logs dd {
+  gap: 12px;
+}
+.env-logs .pf-text-btn {
+  font-size: var(--pf-caption-size);
+  padding: 0;
+  min-height: 22px;
+}
+.pf-dialog.env-record-dialog {
+  --dialog-width: 990px;
+}
+.env-record-dialog .bd-table-wrap {
+  overflow-x: auto;
+}
+.env-record-dialog table {
+  min-width: 760px;
+}
+.env-record-dialog .env-updates {
+  table-layout: fixed;
+}
+.env-record-dialog .env-updates :is(th, td) {
+  padding: 10px 12px;
+}
+.env-job > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.env-job.failed span {
+  margin-left: 0;
+  display: block;
+  margin-top: 3px;
+}
+.env-job.failed strong {
+  color: var(--red);
+}

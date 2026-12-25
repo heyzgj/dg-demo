@@ -1,3 +1,4 @@
+import { advanceEnvironment, createGroup, environmentPrompt, environmentVersions, findEnvironment, initialEnvironment, members, updateEnvironment, type UpdateRequest } from './environment'
 import { expandPreviewDemo, installPreviewDemo, restorePreviewFailureMessage } from './previewDemo'
 import { isTemplateCreateExample, readVersionedSkillPrompt, templateDetailUsePrompt, templateIdFromUsePrompt, withoutSkillInstall } from './templateSkillPrompts'
 import { savedVersionRule } from './templateVersionRule'
@@ -48,7 +49,7 @@ import {
 } from './turnModel'
 import { artifactAnswer } from './chat/artifacts'
 import { analysisReply, continueAfterAnalysis, retryAnalysis, startAnalysis, updateAnalysisNotice } from './chat/coldStart'
-import { confirmFirstRun, exampleCommand, firstRunPlan, firstRunPrompt, repairFirstRun, retryExample, routingExample } from './devGround'
+import { confirmFirstRun, matchesExample, exampleCommand, firstRunPlan, firstRunPrompt, repairFirstRun, retryExample, routingExample } from './devGround'
 import {
   applicationReceipt,
   iamForTask,
@@ -353,9 +354,14 @@ function instance(s: DemoState, t: Task, baselines?: AssetVersion[]): Sandbox {
     data: [...new Set(baselines ? baselines.flatMap((b) => b.data) : ['base/seed.sql'])],
     mocks: [...new Set((baselines ?? []).flatMap((b) => b.mocks))],
     traffic: [...new Set([...traffic, ...(baselines ?? []).flatMap((b) => b.traffic)])],
-    templateRef: tmpl ? { id: tmpl.id } : undefined,
+    templateRef: tmpl ? { id: tmpl.id, ...(tmpl.environment && {version:'v'+tmpl.environment.version}) } : undefined,
     checks: ['依赖连通性通过', '启动配置已加载', '服务健康检查通过'],
     created: s.schemaVersion ? new Date().toISOString() : stamp(),
+  }
+  if (tmpl?.environment) {
+    sb.db = baselines?.flatMap(v => v.resourceDefinitions ?? []).find(r => r.kind === 'MySQL')?.name ?? ''
+    sb.creationConfigRaw = JSON.stringify({environment:tmpl.id,version:tmpl.environment.version,
+      services:services.map(svc=>svc.psm),files:tmpl.environment.files.map(f=>f.path)},null,2)
   }
   if (tmpl) {
     const shared = s.templates.find((x) => x.id === tmpl.id)
@@ -485,7 +491,7 @@ function finish(s: DemoState, t: Task) {
       t.result = combination.detail
     } else {
       sb.checks.push(combination.detail)
-      t.result = '已按模板 ' + tm.id + ' 创建实例，并核验同泳道路由与服务探针。泳道为 ' + sb.lane + '。'
+      t.result = (tm.environment ? '已按环境 '+tm.name+' v'+tm.environment.version : '已按模板 ' + tm.id) + ' 创建实例，并核验同泳道路由与服务探针。泳道为 ' + sb.lane + '。'
     }
     const usage = shared.usages?.find((u) => u.sandboxId === sb.id)
     if (usage) usage.evidence = structuredClone(t.evidence)
@@ -1769,6 +1775,7 @@ function update<T>(operation: (state: DemoState) => T): T {
   return result
 }
 const hasWork = (s: DemoState) =>
+  s.templates.some(t=>t.environment?.job) || s.assets.some(a=>a.environment?.job) ||
   s.tasks.some((t) => t.status === 'running') ||
   s.batches.some((b) => b.status === 'running')
 if (typeof window !== 'undefined') {
@@ -1783,6 +1790,7 @@ if (typeof window !== 'undefined') {
     const state = structuredClone(prev.state)
     const ticks = Math.min(60, 1 + Math.floor(elapsed / 1250))
     for (let i = 0; i < ticks && hasWork(state); i++) {
+      for (const obj of [...state.templates, ...state.assets]) advanceEnvironment(state,obj)
       for (const batch of state.batches) batchTick(state, batch)
       for (const task of [...state.tasks]) advance(state, task, true)
       finalizeChatChanges(state)
@@ -2297,6 +2305,7 @@ function resolveServicePackages(
 }
 
 function resolveTemplateRun(s: DemoState, tm: Template, owner: User) {
+  if (tm.environment) return environmentVersions(s,tm,owner)
   const d = tm.definition!
   const resolved = resolveDefinition(s, d, owner)
   if (!resolved.ok || !d.refs.some(ref => ref.runtimeVersion)) return resolved
@@ -2320,6 +2329,28 @@ function usePSMs(
   tmpl?: Template,
 ): Task {
   const valid = allPsms(psms)
+  if (tmpl && prompt===environmentPrompt(tmpl.id) && !tmpl.environment) {
+    tmpl = {...tmpl,environment:initialEnvironment(s,tmpl)}
+  }
+  if (tmpl?.environment) {
+    const run = entry(s,1,{owner:s.user,psms:members(tmpl),prompt,template:tmpl})
+    const env = tmpl.environment
+    const resolution = environmentVersions(s,tmpl,s.user)
+    run.title = '启动 '+tmpl.name
+    if (!resolution.ok) {
+      run.status='blocked'
+      run.steps=[]
+      run.intro=run.result=resolution.reason
+      return run
+    }
+    run.intro='将使用「'+tmpl.name+'」v'+env.version+' 启动独立沙箱，并检查服务与路由。'
+    run.steps=[
+      step('读取环境配置','核对使用权限与已发布的环境版本。',tool('读取环境','0.5s',tmpl.id,'v'+env.version)),
+      step('启动并检查沙箱','检查服务探针和同泳道路由。',tool('创建实例','2.1s',tmpl.id,laneFor(run))),
+    ]
+    run.result=''
+    return run
+  }
   if (!valid.length) {
     const t = entry(s,1,{owner:s.user,psms:[],prompt})
     t.status = 'blocked'
@@ -3035,6 +3066,21 @@ function reclaimInstance(s: DemoState, t: Task) {
   t.record.push('实例已回收，任务验证证据已保留。')
 }
 export const actions = {
+  createGroup(input:TemplateInput, description:string, owner:User) {
+    return update(s=>{
+      if (s.user!==owner) throw Error('当前用户已切换。')
+      return createGroup(s,input,description)
+    })
+  },
+  updateEnvironment(id:string,version:number,request:UpdateRequest) {
+    return update(s=>updateEnvironment(s,id,version,request))
+  },
+  finishEnvironment(id:string) {
+    return update(s=>{
+      const obj=findEnvironment(s,id)
+      if (obj?.environment?.job?.owner===s.user) advanceEnvironment(s,obj,true)
+    })
+  },
   refreshInstanceRecord: reloadDemoSnapshot,
   replayDeliveryRelease(hasProfile: boolean) {
     return update(s => {
@@ -3982,6 +4028,8 @@ function versionedSkillDialogue(s: DemoState, t: Task, text: string) {
 }
 
 function templateUseDialogue(s: DemoState, t: Task, text: string) {
+  const group = visibleTemplates(s).find(tm=>text===environmentPrompt(tm.id))
+  if (group) return addTask(s,usePSMs(s,members(group),text,group))
   const id = templateIdFromUsePrompt(text)
   if (!id) return
   const template = s.templates.find(tm => tm.id === id && isSavedTemplate(tm))
@@ -4011,7 +4059,7 @@ function devGroundDialogue(s: DemoState, t: Task, text: string) {
     delete t.pendingFirstRun
     return reply('已暂停，尚未创建实例或修改代码。')
   }
-  if (confirmed || text === exampleCommand(retryExample) || text === retryExample) {
+  if (confirmed || matchesExample(text, retryExample)) {
     delete t.pendingFirstRun
     const check = saveVerificationTask(s, [G, D], exampleCommand(retryExample), undefined, 'inspect-save')
     if (check.status === 'blocked') return addTask(s, check)
@@ -4021,7 +4069,7 @@ function devGroundDialogue(s: DemoState, t: Task, text: string) {
     check.steps[2].detail = '依次检查鉴权超时、恢复后重试和正常保存，按业务键回读写入记录。'
     return addTask(s, check)
   }
-  if (text === exampleCommand(routingExample) || text === routingExample) {
+  if (matchesExample(text, routingExample)) {
     delete t.pendingFirstRun
     // Use the real workspace's availability and permissions. Curated replays seed
     // shared assets, which would overwrite an in-flight preheat from Bits.
