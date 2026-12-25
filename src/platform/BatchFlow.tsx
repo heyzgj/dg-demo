@@ -60,7 +60,7 @@ export function BatchCreate({
   state: DemoState
   resume?: IntakeAccessRequest
   close: () => void
-  onSubmit: (count: number) => void
+  onSubmit: (batchId: string) => void
 }) {
   const [submissionKey] = useState(newSubmissionKey)
   const draftKey = 'intake.' + state.user + (resume ? '.' + resume.id : '')
@@ -81,17 +81,17 @@ export function BatchCreate({
   function submit() {
     if (!canSubmit) return
     try {
-      actions.startIntakeBatch(selected, [], submissionKey, state.user)
+      const batchId = actions.startIntakeBatch(selected, [], submissionKey, state.user)
       clear()
-      onSubmit(selected.length)
+      onSubmit(batchId)
     } catch (e) {
-      setError(e instanceof Error ? e.message : '预热未提交，请重新检查所选服务。')
+      setError(e instanceof Error ? e.message : '分析未提交，请重新检查所选服务。')
     }
   }
   return (
     <PlatformDialog
       className="pf-intake"
-      title="预热 PSM"
+      title="分析 PSM"
       close={cancel}
       wide
       actions={
@@ -101,15 +101,15 @@ export function BatchCreate({
               ? '请先处理批量输入中尚未添加的内容。'
               : selected.length
                 ? selected.length === 1
-                  ? '将预热该服务的默认配置，完成后会通过飞书通知你。'
-                  : '将分别预热 ' + selected.length + ' 个服务的默认配置，完成后会通过飞书通知你。'
-                : '每个服务单独预热，已就绪或预热中的服务无需重复提交。'}
+                  ? '将生成该服务的默认配置。首次分析耗时较长，完成后会通过飞书通知你。'
+                  : '将为 ' + selected.length + ' 个服务分别生成默认配置。首次分析耗时较长，完成后会通过飞书通知你。'
+                : '每个服务会生成一份默认配置。可用或分析中的服务无需重复提交。'}
           </span>
           <button type="button" className="pf-btn" onClick={cancel}>
             取消
           </button>
           <button type="button" className="pf-btn primary" disabled={!canSubmit} onClick={submit}>
-            开始预热
+            开始分析
           </button>
         </>
       }
@@ -162,10 +162,10 @@ export function BatchDetail({
     .join(' · ')
   return (
     <WorkPage
-      title="本次预热"
+      title="本次分析"
       subtitle={batch.created + ' · ' + counts}
       back={close}
-      backLabel="默认配置"
+      backLabel="PSM 默认配置"
       actions={
         active > 0 && (
           <button className="pf-text-btn" onClick={() => actions.fastForwardBatch(batch.id)}>

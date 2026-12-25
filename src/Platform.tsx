@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { CheckCircle2, Plus, X } from 'lucide-react'
 import { useDemo, visibleTemplates } from './engine'
 import { Favorites, useFavorites } from './platform/AssetFavorites'
-import { AssetFilter } from './platform/AssetFilter'
+import { AssetFilter, DirectoryTabs, directories } from './platform/AssetFilter'
 import { templateServices } from './platform/templateReferences'
 import { directoryObject, approvedIntakeRequest, classifyIntake, isIntakeSelectable } from './psmIntake'
 import { PsmAccessPage } from './platform/PsmAccessPage'
@@ -12,7 +12,7 @@ import { AssetDetail } from './platform/PsmDetail'
 import { EnvironmentDetail, type LeaveGuard } from './platform/EnvironmentDetail'
 import { TemplateCreate } from './platform/TemplateCreate'
 import { BatchCreate } from './platform/BatchFlow'
-import { PlatformDialog } from './platform/PlatformDialog'
+import { AnalysisReceipt, BatchProgress } from './platform/AnalysisReceipt'
 import { readTemplateView, templateTarget } from './platform/templateView'
 import { psmAccessTarget, psmRecordTarget } from './platform/psmRecordTarget'
 import { IamPermissionPage } from './platform/IamPermissionPage'
@@ -46,22 +46,10 @@ type Props = {
   onTarget?: (target?: string) => void
   onNavigate?: (section: Section, target?: string, replace?: boolean) => void
 }
-const directories = {
-  assets: { label: '默认配置', search: '搜索 PSM' },
-  templates: { label: '业务环境', search: '搜索名称、ID、PSM 或用途' },
-  instances: { label: '实例列表', search: '搜索实例 ID 或创建者' },
-} as const
 type DirectoryView = { query: string; scope: string; filter: string; page: number; pageSize: number }
 const initialDirectoryView: DirectoryView = { query: '', scope: 'all', filter: 'all', page: 1, pageSize: 10 }
 const listFilters = { psm: statusOptions, instance: instanceFilters, template: statusOptions }
 const listStorage = 'sandbox.bits.v2.review.'
-function savedScope(owner: string) {
-  try {
-    const value = sessionStorage.getItem(listStorage + 'scope.' + owner)
-    if (value === 'favorites' || value === 'managed') return value
-  } catch { /* Browser storage is optional. */ }
-  return 'all'
-}
 function savedListView(owner: string, kind: keyof typeof listFilters): DirectoryView {
   try {
     const saved = JSON.parse(sessionStorage.getItem(listStorage + kind + '-list.' + owner) ?? 'null')
@@ -85,10 +73,9 @@ function savedListView(owner: string, kind: keyof typeof listFilters): Directory
 }
 export default function Platform({ leaveGuard, internalPreview, section: routeSection, onSection, target, onTarget, onNavigate, onStart }: Props) {
   const state = useDemo(),
-    [scopes, setScopes] = useState<Record<string, string>>({}),
     [listViews, setListViews] = useState<Record<string, DirectoryView>>({}),
     [creating, setCreating] = useState<'assets' | 'templates'>(),
-    [preheat, setPreheat] = useState<'assets' | 'templates'>(),
+    [receipt, setReceipt] = useState<{ kind: 'assets' | 'templates'; id: string; target: string }>(),
     [fallbackTarget, setFallbackTarget] = useState<string>(),
     [toast, setToast] = useState('')
   const timeout = useRef(0),
@@ -136,18 +123,17 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
   const favorites = listKind === 'template' ? businessFavorites : defaultFavorites
   // Favorites and ownership apply to saved configurations, never to runtime instances.
   const viewKey = results ? listKey + '.' + results.id : listKey
-  const scope = results ? 'batch' : listKind === 'instance' ? 'all' : scopes[state.user] ?? savedScope(state.user)
-  const viewState = listViews[viewKey] ?? (results ? initialDirectoryView : savedListView(state.user, listKind))
-  const savedView = scope === viewState.scope ? viewState : { ...viewState, scope, page: 1 }
+  const savedView = listViews[viewKey] ?? (results
+    ? { ...initialDirectoryView, scope: 'batch' }
+    : savedListView(state.user, listKind))
+  const scope = listKind === 'instance' ? 'all' : savedView.scope
   function changeListView(view: DirectoryView) {
     const inBatch = results && view.scope === 'batch'
     setListViews(previous => ({ ...previous, [inBatch ? viewKey : listKey]: view }))
     if (inBatch) return
     if (results) nav('assets', undefined, true)
-    if (listKind !== 'instance' && scope !== view.scope) setScopes(previous => ({ ...previous, [state.user]: view.scope }))
     try {
       sessionStorage.setItem(listStorage + listKey, JSON.stringify(view))
-      if (listKind !== 'instance') sessionStorage.setItem(listStorage + 'scope.' + state.user, view.scope)
     } catch { /* Keep the in-memory selection when storage is unavailable. */ }
   }
   const nav = (s: Section, t?: string, replace = false) => {
@@ -197,8 +183,11 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
   useEffect(() => () => clearTimeout(timeout.current), [])
   useEffect(() => {
     setToast('')
-    setPreheat(undefined)
+    setReceipt(undefined)
   }, [state.user])
+  useEffect(() => {
+    if (receipt && (receipt.kind !== section || receipt.target !== routeTarget)) setReceipt(undefined)
+  }, [receipt, section, routeTarget])
   const scrollTarget = section === 'templates' || section === 'instances' ? assetRef : selected
   useEffect(() => {
     root.current?.scrollTo({ top: 0 })
@@ -263,22 +252,13 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
     return (
       <>
         <SkillHub key={state.user} notify={notify} onStart={onStart} />
-        {directory !== 'instances' && <AssetFilter scope={scope} onChange={next => {
-          if (next !== scope) changeListView({ ...savedView, scope: next, page: 1 })
-        }} />}
+        <DirectoryTabs active={directory} onChange={s => nav(s)} />
         <section className="pf-list pf-directory" id="env-directory"
-          role={directory === 'instances' ? 'region' : 'tabpanel'}
-          aria-label={directory === 'instances' ? '实例列表' : undefined}
-          aria-labelledby={directory === 'instances' ? undefined : 'env-scope-' + scope}>
+          role="tabpanel" aria-labelledby={'env-tab-' + directory} aria-describedby="env-list-help">
           <div className="pf-toolbar">
-            <div className="env-kind" role="group" aria-label="查看内容">
-              {(['templates', 'assets', 'instances'] as const).map(s => (
-                <button key={s} type="button" aria-pressed={s === directory}
-                  onClick={() => { if (s !== directory) nav(s) }}>
-                  {directories[s].label}
-                </button>
-              ))}
-            </div>
+            {directory !== 'instances' && <AssetFilter scope={scope} onChange={next => {
+              if (next !== scope) changeListView({ ...savedView, scope: next, page: 1 })
+            }} />}
             <SearchBox value={savedView.query}
               setValue={value => changeListView({ ...savedView, page: 1, query: value })}
               placeholder={directories[directory].search} />
@@ -288,10 +268,11 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
             {directory !== 'instances' && (
               <button type="button" className="pf-btn primary pf-create-action" aria-haspopup="dialog"
                 onClick={() => setCreating(directory)}>
-                {directory === 'templates' ? <><Plus size={15} aria-hidden="true" />创建业务环境</> : '预热 PSM'}
+                {directory === 'templates' ? <><Plus size={15} aria-hidden="true" />创建业务环境</> : '分析 PSM'}
               </button>
             )}
           </div>
+          {results && <BatchProgress rows={scopedDefaults} />}
           <div className="pf-table-wrap">
             {directory === 'assets' ? (
               <AssetTable
@@ -370,9 +351,9 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
         recordId={linkedRecord}
         sourceBatch={linkedBatch || undefined}
         requestAccess={() => showAccessPage(true)}
-        onRetry={() => setPreheat('assets')}
+        onRetry={id => setReceipt({kind:'assets', id, target: routeTarget!})}
         close={sourceTemplate ? () => nav('templates', templateTarget(sourceTemplate.id, view)) : returnToInstance ?? returnToBatch ?? close}
-        backLabel={sourceTemplate ? '返回环境 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : '默认配置'}
+        backLabel={sourceTemplate ? '返回环境 · ' + sourceTemplate.name : returnToInstance ? '返回实例' : 'PSM 默认配置'}
         notify={notify}
       />
     )
@@ -410,7 +391,7 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
             setCreating(undefined)
             changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
             nav('templates', id)
-            setPreheat('templates')
+            setReceipt({kind:'templates', id, target:id})
           }} />
       )}
       {atDirectory && directory === 'assets' && (creating === directory || resume) && (
@@ -419,28 +400,19 @@ export default function Platform({ leaveGuard, internalPreview, section: routeSe
             setCreating(undefined)
             if (resume) nav('assets', undefined, true)
           }}
-          onSubmit={count => {
+          onSubmit={id => {
             setCreating(undefined)
-            changeListView({ ...initialDirectoryView, pageSize: savedView.pageSize })
-            if (resume) nav('assets', undefined, true)
-            if (count > 0) setPreheat('assets')
+            const target = 'results@' + id
+            nav('assets', target, !!resume)
+            setReceipt({kind:'assets', id, target})
           }} />
       )}
-      {preheat && (
-        <PlatformDialog
-          className="pf-preheat"
-          title={preheat === 'templates' ? '已提交环境分析' : '已提交 PSM 预热'}
-          close={() => setPreheat(undefined)}
-          actions={
-            <button type="button" className="pf-btn primary" data-initial-focus onClick={() => setPreheat(undefined)}>
-              知道了
-            </button>
-          }
-        >
-          {preheat==='templates'
-            ? '正在分析服务依赖、数据和流量规则。分析耗时较长，可先离开页面，完成后会通过飞书通知你。'
-            : 'PSM 预热时间比较长，后续会通过飞书通知结果。'}
-        </PlatformDialog>
+      {receipt && receipt.kind === section && receipt.target === routeTarget && (
+        <AnalysisReceipt
+          source={receipt.kind === 'templates' ? template || undefined
+            : state.batches.find(b => b.id === receipt.id && b.owner === state.user)}
+          close={() => setReceipt(undefined)}
+        />
       )}
       {toast && (
         <div className="pf-toast" role="status">

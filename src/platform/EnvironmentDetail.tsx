@@ -134,13 +134,24 @@ export function EnvironmentDetail({
                 label="复制使用指令"
                 caption="复制使用指令"
                 value={prompt}
+                title="复制后发给 Agent，启动沙箱实例"
+                successMessage="指令已复制。发给项目中的 Agent，启动后可在「实例列表」查看沙箱。"
                 notify={notify}
               />
             )}
           </div>
         </div>
-        {group?.definition?.description && <p className="env-description">{group.definition.description}</p>}
-        {!group && <p className="env-description">仅指定此 PSM 启动沙箱时，Agent 会使用这份默认配置。</p>}
+        {group && (
+          <p className="env-description">
+            {group.definition?.description || (
+              <>
+                包含 {psms.length} 个服务的业务环境。
+                {canRead && '复制使用指令，发给 Agent 启动沙箱。'}
+              </>
+            )}
+          </p>
+        )}
+        {!group && <p className="env-description">只提供这个 PSM 时，Agent 会用这份默认配置启动沙箱。</p>}
         <dl className="psm-meta template-meta">
           {group && (
             <div>
@@ -193,8 +204,8 @@ export function EnvironmentDetail({
         <div className="env-job" role="status">
           <LoaderCircle size={16} />
           <div>
-            <strong>{job ? stageOf(job) : '正在分析服务依赖'}</strong>
-            <span>{editingJob ? '当前配置仍可使用。' : '可以离开此页，完成后会通过飞书通知你。'}</span>
+            <strong>{job ? stageOf(job) : '正在更新默认配置'}</strong>
+            <span>{editingJob || canRead ? '当前配置仍可使用。' : '可先离开，稍后在「业务环境」查看进度。完成后会通过飞书通知你。'}</span>
           </div>
         </div>
       )}

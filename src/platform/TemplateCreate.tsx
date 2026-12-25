@@ -68,13 +68,13 @@ export function TemplateCreate({ state, close, onCreated }: Props) {
   const hint = pending ? (
     '请先处理批量输入中尚未添加的内容。'
   ) : blocked ? (
-    '请先获取权限，或移除受限服务。'
+    '请在已选列表中申请权限，或移除受限服务。'
   ) : matches.length ? (
     <MatchHint existing={duplicate ?? matches[0]} duplicate={!!duplicate} />
   ) : selected.length ? (
-    '提交后将分析所选服务，完成后通过飞书通知你。'
+    '创建时会一起分析所选服务，无需提前准备默认配置。'
   ) : (
-    '可选择一个或多个服务。'
+    '选择一个或多个服务，保存为可复用的业务环境。'
   )
   return (
     <PlatformDialog

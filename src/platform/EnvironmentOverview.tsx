@@ -43,7 +43,7 @@ function sourcePaths(node: MapNode) {
   return [...new Set(refs.filter(Boolean))]
 }
 
-type Side = 'component' | 'service' | 'policy'
+type Side = 'input' | 'service' | 'policy'
 type Vertex = {
   id: number
   side: Side
@@ -51,7 +51,7 @@ type Vertex = {
   owners: number[]
   sources: string[]
 }
-type Lane = { service: Vertex; component: Vertex[]; policy: Vertex[] }
+type Lane = { service: Vertex; input: Vertex[]; policy: Vertex[] }
 
 // Each service owns its declared components and its traffic file. The links
 // express configuration scope, not observed requests between deployed services.
@@ -69,7 +69,7 @@ function relationships(items: MapItem[], compact: boolean) {
   }
   const lanes: Lane[] = endpoints.map((item) => ({
     service: add({ key: scopeOf(item), items: [item] }, 'service'),
-    component: [],
+    input: [],
     policy: [],
   }))
   // Only fold a host fallback if the same service, cluster and protocol already
@@ -94,7 +94,9 @@ function relationships(items: MapItem[], compact: boolean) {
       )
     : groupedNodes(visible)
   for (const node of nodes.sort((a, b) => order(a.items[0]) - order(b.items[0]))) {
-    const side = node.items[0].section === 'component' ? 'component' : 'policy'
+    const item = node.items[0]
+    // Show incoming routes on the left. Their actual target remains in the label.
+    const side = item.section === 'component' || item.ingress ? 'input' : 'policy'
     const v = add(node, side)
     if (!v.owners.length) continue
     // Place shared resources near the middle of their related services.
@@ -107,8 +109,11 @@ function relationships(items: MapItem[], compact: boolean) {
 function ComponentLabel({ item, count }: { item: MapItem; count: number }) {
   const type = item.type
   const Icon = type === 'TCC' ? Settings2 : /MQ$/.test(type) ? Layers3 : Database
+  const seed = item.source?.length && type !== 'TCC' ? '初始数据 ' : ''
   const source =
-    count > 1 ? count + ' 个来源' : item.description || (item.source?.length ? basename(item.source[0]) : '')
+    count > 1
+      ? seed + count + ' 个来源'
+      : item.description || (item.source?.length ? seed + basename(item.source[0]) : '')
   return (
     <>
       <span className="eo-icon" data-type={type}>
@@ -130,7 +135,7 @@ function PolicyLabel({ item, count }: { item: MapItem; count: number }) {
     : item.ingress
       ? '入站'
       : treatment[item.section as keyof typeof treatment]
-  const title = fallback && item.wildcard ? '所有目标' : item.name
+  const title = fallback && item.wildcard ? '所有目标的默认规则' : item.name
   const request = fallback
     ? '未命中规则时'
     : item.ingress
@@ -195,13 +200,10 @@ function Node({
         </span>
         <span className="eo-copy">
           <b>{displayName(item.name)}</b>
-          <small>
-            {(item.description ? '' : item.type + ' · ') + item.cluster + ' 集群'}
-            {item.description && ' · ' + item.description}
-          </small>
+          <small>{item.type + ' · ' + item.cluster + ' 集群'}</small>
         </span>
       </>
-    ) : side === 'component' ? (
+    ) : item.section === 'component' ? (
       <ComponentLabel item={item} count={sources.length} />
     ) : (
       <PolicyLabel item={item} count={sources.length} />
@@ -280,7 +282,7 @@ function useLinks(vertices: Vertex[], setCompact: (compact: boolean) => void) {
         for (const owner of v.owners) {
           const service = boxes.get(owner)
           if (!service) continue
-          const left = v.side === 'component'
+          const left = v.side === 'input'
           const x = (left ? service.left : service.right) - frame.left
           const y = service.top + service.height / 2 - frame.top
           const endX = (left ? other.right : other.left) - frame.left
@@ -318,7 +320,12 @@ function Diagram({
   const active = focus === null || compact ? undefined : vertices[focus]
   const lit = new Set<number>(active ? [active.id, ...active.owners] : [])
   if (active?.side === 'service') for (const v of vertices) if (v.owners.includes(active.id)) lit.add(v.id)
-  const components = vertices.filter((v) => v.side === 'component')
+  const inputs = vertices.filter((v) => v.side === 'input')
+  const inputHeading = (rows: Vertex[]) => {
+    const hasRoute = rows.some((v) => v.node.items[0].ingress)
+    if (!hasRoute) return '组件与初始数据'
+    return rows.every((v) => v.node.items[0].ingress) ? '访问入口' : '访问入口与组件'
+  }
   const policies = vertices.filter((v) => v.side === 'policy')
   function render(v: Vertex) {
     return (
@@ -346,14 +353,13 @@ function Diagram({
     <div
       className="eo-map"
       data-focus={active ? true : undefined}
-      data-components={!!components.length}
+      data-components={!!inputs.length}
       data-policies={!!policies.length}
     >
       <div className="eo-head">
-        {!!components.length &&
-          heading(<Database size={15} aria-hidden />, '组件与初始数据', components.length)}
+        {!!inputs.length && heading(<Database size={15} aria-hidden />, inputHeading(inputs), inputs.length)}
         {heading(<Box size={16} aria-hidden />, '沙箱内服务', lanes.length)}
-        {!!policies.length && heading(<Waypoints size={16} aria-hidden />, '流量规则', policies.length)}
+        {!!policies.length && heading(<Waypoints size={16} aria-hidden />, '出站流量规则', policies.length)}
       </div>
       <div className="eo-graph" ref={ref}>
         <svg aria-hidden="true" className="eo-links">
@@ -371,27 +377,27 @@ function Diagram({
             aria-label={lane.service.node.items[0].name}
             key={lane.service.node.key}
           >
-            {!!components.length && (
+            {!!inputs.length && (
               <div className="eo-stack eo-components">
-                {!!lane.component.length && <h4>组件与初始数据</h4>}
-                {lane.component.map(render)}
+                {!!lane.input.length && <h4>{inputHeading(lane.input)}</h4>}
+                {lane.input.map(render)}
               </div>
             )}
             <div className="eo-anchor">{render(lane.service)}</div>
             {!!policies.length && (
               <div className="eo-stack eo-policies">
-                {!!lane.policy.length && <h4>流量规则</h4>}
+                {!!lane.policy.length && <h4>出站流量规则</h4>}
                 {lane.policy.map(render)}
               </div>
             )}
           </section>
         ))}
       </div>
-      {(!policies.length || !components.length) && (
+      {(!policies.length || !inputs.length) && (
         <div className="eo-empty">
-          {!components.length && '未声明依赖组件'}
-          {!components.length && !policies.length && ' · '}
-          {!policies.length && '未配置流量规则'}
+          {!inputs.length && '未声明依赖组件'}
+          {!inputs.length && !policies.length && ' · '}
+          {!policies.length && '未配置出站流量规则'}
         </div>
       )}
     </div>

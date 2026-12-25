@@ -489,7 +489,7 @@ export function advanceEnvironment(s: DemoState, obj: EnvObject, finish = false)
     : operation === '修改配置' ? '配置已更新' : operation === '环境保鲜' ? '配置检查通过' : '环境已就绪'
   const detail = error
     ? error + (env.version ? '原配置仍可用。' : '')
-    : operation === '修改配置' ? '仅对新启动的实例生效。' : psms.length + ' 个 PSM 已完成分析，可以在 Agent 中使用。'
+    : operation === '修改配置' ? '仅对新启动的实例生效。' : psms.length + ' 个服务已完成分析。打开环境，复制使用指令并发给 Agent 启动沙箱。'
   s.notices.unshift({
     id: 'env-' + ++s.sequence,
     read: false,

@@ -6,7 +6,6 @@ import {
   directoryObject,
   isIntakeSelectable,
   missingPsmPermissions,
-  searchServices,
   servicesInNode,
   splitPsmInput,
 } from '../psmIntake'
@@ -46,7 +45,7 @@ function skipReason(state: DemoState, psm: string, mode: Mode) {
   if (mode === 'business') return ''
   const candidate = classifyIntake(state, psm)
   if (isIntakeSelectable(candidate)) return ''
-  return candidate.kind === 'reuse' ? '已就绪' : candidate.kind === 'processing' ? '预热中' : '不可用'
+  return candidate.kind === 'reuse' ? '可用' : candidate.kind === 'processing' ? '分析中' : '不可用'
 }
 
 export function addServiceInput(state: DemoState, mode: Mode, selected: string[], input: string) {
@@ -82,7 +81,7 @@ function ServiceState({ state, psm, row }: { state: DemoState; psm: string; row?
         {row ? (
           <EnvironmentStatus obj={row.item} analysis={row.analysisStatus} />
         ) : (
-          <StatusIndicator tone="neutral" label="未接入" />
+          <StatusIndicator tone="neutral" label="未分析" />
         )}
       </small>
       {!!missing.length && (
@@ -237,7 +236,7 @@ export function ServicePicker({
                   ))}
                 {!!bulk.skipped.length && (
                   <details>
-                    <summary>已跳过 {bulk.skipped.length} 个已就绪或预热中的服务</summary>
+                    <summary>已跳过 {bulk.skipped.length} 个可用或分析中的服务</summary>
                     {bulk.skipped.map(({ psm, reason }) => (
                       <div key={psm}>
                         {psm} · {reason}
@@ -255,11 +254,7 @@ export function ServicePicker({
                   onClick={() => {
                     setBulk(undefined)
                     edit({
-                      value: searchServices(state)
-                        .filter(({ psm }) => psm.startsWith('flux.'))
-                        .slice(0, 12)
-                        .map((r) => r.psm)
-                        .join('\n'),
+                      value: ['flux.ai.gateway', 'flux.ai.delivery', 'flux.ai.worker'].join('\n'),
                     })
                     bulkInput.current?.focus()
                   }}
@@ -296,6 +291,14 @@ export function ServicePicker({
                   autoComplete="off"
                   spellCheck={false}
                   value={query}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData.getData('text')
+                    if (splitPsmInput(pasted).length <= 1) return
+                    e.preventDefault()
+                    setBulk(undefined)
+                    edit({ source: 'bulk', value: [value, pasted.trim()].filter(Boolean).join('\n') })
+                    requestAnimationFrame(() => bulkInput.current?.focus())
+                  }}
                   onCompositionStart={() => setComposing(true)}
                   onCompositionEnd={() => setComposing(false)}
                   onChange={(e) => edit({ query: e.target.value })}
@@ -384,6 +387,7 @@ export function ServicePicker({
       <section className="sp-chosen" aria-label="已选服务">
         <div className="sp-head">
           <strong aria-live="polite">已选服务（{selected.length}）</strong>
+          {showDefaults && <span className="sp-context">PSM 默认配置</span>}
           {selected.length ? (
             <button
               type="button"

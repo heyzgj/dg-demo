@@ -47,8 +47,8 @@ after(async () => {
 
 test('the PSM dialog exposes three import modes, distinguishes active assets and restores per-user selections', () => {
   const empty = render()
-  for (const title of ['预热 PSM', '选择 PSM', '批量输入', '引用服务树']) assert.ok(empty.includes(title))
-  assert.match(empty, /disabled="">开始预热/)
+  for (const title of ['分析 PSM', '选择 PSM', '批量输入', '引用服务树']) assert.ok(empty.includes(title))
+  assert.match(empty, /disabled="">开始分析/)
   assert.match(empty, /已选服务（0）/)
   assert.match(empty, /暂无已选服务/)
   assert.match(empty, /type="search" aria-label="搜索 PSM"/)
@@ -82,10 +82,10 @@ test('all sources use the same persistent service selection and preheat one conf
   const selected = ['flux.ai.router', 'flux.ai.scheduler']
   for (const source of ['search','tree','bulk']) {
     const dialog = render({source, node:'runtime', selected})
-    assert.match(dialog, /分别预热 2 个服务的默认配置，完成后会通过飞书通知你。/)
+    assert.match(dialog, /将为 2 个服务分别生成默认配置。首次分析耗时较长，完成后会通过飞书通知你。/)
     assert.match(dialog, /已选服务（2）/)
     assert.match(dialog, /移除 flux\.ai\.scheduler/)
-    assert.doesNotMatch(dialog, /可分析|排队|预计|申请权限|disabled="">开始预热/)
+    assert.doesNotMatch(dialog, /可分析|排队|预计|申请权限|disabled="">开始分析/)
   }
 })
 
@@ -95,11 +95,11 @@ test('unapplied bulk text is kept across tabs and never submitted silently', () 
   for (const value of ['bad-id,flux.ai.nonexistent', 'flux.ai.gateway', 'flux.ai.delivery flux.ai.delivery']) {
     const selected = ['flux.ai.router']
     const html = render({source:'bulk', value, selected})
-    assert.match(html, /disabled="">开始预热/)
+    assert.match(html, /disabled="">开始分析/)
     assert.doesNotMatch(html, /disabled="">添加到已选|无法识别|已分析|已合并|可分析|申请权限/)
     const elsewhere = render({source:'tree', value, selected})
     assert.match(elsewhere, /继续处理批量输入/)
-    assert.match(elsewhere, /disabled="">开始预热/)
+    assert.match(elsewhere, /disabled="">开始分析/)
   }
   assert.deepEqual(read().batches, before.batches)
 })
@@ -115,7 +115,7 @@ test('the shared picker preserves paste order, excludes middleware and only skip
   })
   assert.deepEqual(addServiceInput(before,'preheat',selected,raw), {
     ...expected, added: ['flux.ai.delivery'],
-    skipped: [{psm:'flux.ai.gateway',reason:'已就绪'}, {psm:'flux.ai.worker',reason:'预热中'}]
+    skipped: [{psm:'flux.ai.gateway',reason:'可用'}, {psm:'flux.ai.worker',reason:'分析中'}]
   })
   assert.deepEqual(read().batches,before.batches)
 })
@@ -126,11 +126,11 @@ test('only selected services show their own default configuration status when cr
   const selected = ['flux.ai.gateway', 'flux.ai.worker', 'flux.ai.delivery', 'flux.ai.audit']
   const picker = renderToStaticMarkup(createElement(ServicePicker, { state, selected, mode:'business' }))
   const chosen = picker.slice(picker.indexOf('aria-label="已选服务"'))
-  for (const [index, label] of ['可用', '分析中', '未接入', '分析失败'].entries()) {
+  for (const [index, label] of ['可用', '分析中', '未分析', '分析失败'].entries()) {
     const psm = selected[index]
     assert.ok(chosen.slice(chosen.indexOf(psm), chosen.indexOf('移除 ' + psm)).includes(label), psm + ' · ' + label)
   }
-  assert.doesNotMatch(chosen, /预热中|开始预热|立即接入/)
+  assert.doesNotMatch(chosen, /预热中|开始分析|立即接入/)
 })
 
 test('business environments offer a separate permission application without gating preheating', () => {
@@ -142,7 +142,7 @@ test('business environments offer a separate permission application without gati
   assert.match(business(), /flux.ai.scheduler\?request=access" target="_blank"/)
   const id = actions.requestIntakeAccess(psm,true)
   assert.match(business(), /审批中/)
-  assert.doesNotMatch(render({selected:[psm]}), /审批中|申请权限|disabled="">开始预热/)
+  assert.doesNotMatch(render({selected:[psm]}), /审批中|申请权限|disabled="">开始分析/)
   actions.reviewIntakeAccess(id,'approved')
   assert.doesNotMatch(business(), /审批中|申请权限/)
 })
@@ -177,7 +177,7 @@ test('review keeps individual names in their group even with no analyzable servi
   state.assets = ready.map(psm => ({ ...baseline, psm }))
   const result = prepareBulkIntake(state, [...ready, '1212313', ready[0]].join('\n'))
   assert.deepEqual(result, { psms: [], ready, remaining: ['1212313'], processing: [], duplicates: 1 })
-  assert.match(render({ mode: 'bulk', value: ', ; ，' }), /disabled="">开始预热/)
+  assert.match(render({ mode: 'bulk', value: ', ; ，' }), /disabled="">开始分析/)
 })
 
 test('historical reviewed drafts keep unchecked services excluded for bulk and service tree import', () => {
@@ -364,8 +364,8 @@ test('business and preheat share the empty picker without a dropdown or mixed pa
     assert.doesNotMatch(group, /可分析|无法识别|已分析|已合并/)
     assert.match(group, /disabled="">添加到已选/)
   }
-  assert.match(analysis, /disabled="">开始预热/)
-  assert.doesNotMatch(template, /开始预热|<dialog/)
+  assert.match(analysis, /disabled="">开始分析/)
+  assert.doesNotMatch(template, /开始分析|<dialog/)
 })
 
 test('service tree keeps the selected list and does not silently discard pending bulk input', () => {

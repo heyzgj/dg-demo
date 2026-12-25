@@ -233,7 +233,7 @@ export function InstanceDetail({
                     onClick={() => onTemplate(template.id)}>{model.source.label}</button>
                   : model.source.label}
                 {model.source.environmentVersion && <span>{model.source.environmentVersion}</span>}
-              </> : model.source.label !== model.source.psms.join('、') ? model.source.label : '默认配置'}
+              </> : model.source.label !== model.source.psms.join('、') ? model.source.label : 'PSM 默认配置'}
             </dd>
           </div>}
           {model.lane && <div>

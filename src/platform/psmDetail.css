@@ -17,20 +17,6 @@
   gap: 8px 18px;
 }
 .psm-detail .psm-title-line .pf-actions { gap: 16px; }
-.psm-recovery {
-  padding: 40px var(--pf-section-gap);
-  text-align: center;
-  font-size: var(--pf-body-size);
-}
-.psm-recovery strong { font-weight: 600; }
-.psm-recovery .pf-actions { justify-content: center; gap: 14px; }
-.psm-recovery p {
-  max-width: 500px;
-  margin: 8px auto 16px;
-  color: var(--pf-muted);
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-}
 .psm-config-action.pf-text-btn {
   gap: 5px;
   min-height: var(--pf-control-height);
@@ -195,8 +181,6 @@ dl.psm-meta > div {
 }
 
 .psm-config-empty .pf-help { padding: 24px var(--dialog-inset); margin: 0; }
-.psm-request-link { margin-left: 6px; }
-.psm-request-link:hover { text-decoration: underline; }
 .pf-work-page.psm-access-page { max-width: none; }
 .psm-access-page .pf-work-body { max-width: 680px; }
 .psm-access-row {

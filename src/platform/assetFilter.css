@@ -1,3 +1,26 @@
+.env-list-help {
+  font-size: var(--pf-caption-size);
+  color: var(--pf-muted);
+  line-height: 1.6;
+}
+.pf-section-bar [role='tablist'] {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 1080px) {
+  .app .pf-section-bar:has(.env-list-help) {
+    display: block;
+    border: none;
+    margin-bottom: 12px;
+  }
+  .pf-section-bar:has(.env-list-help) [role='tablist'] {
+    border-bottom: 1px solid var(--pf-line);
+  }
+  .env-list-help {
+    display: block;
+    margin-top: 10px;
+  }
+}
 .pf-section-bar [role='tab']:hover {
   color: var(--pf-green);
 }
@@ -16,14 +39,14 @@
   min-width: 100px;
   justify-content: space-between;
 }
-.env-kind {
+.env-scope {
   display: inline-flex;
   padding: 3px;
   height: var(--pf-control-height);
   border-radius: var(--pf-control-radius);
   background: var(--pf-quiet);
 }
-.env-kind button {
+.env-scope button {
   font-size: var(--pf-body-size);
   color: var(--pf-muted);
   height: 100%;
@@ -33,10 +56,10 @@
   background: transparent;
   white-space: nowrap;
 }
-.env-kind button:hover {
+.env-scope button:hover {
   color: var(--pf-green);
 }
-.env-kind button[aria-pressed='true'] {
+.env-scope button[aria-pressed='true'] {
   background: var(--pf-surface);
   color: var(--pf-green);
   outline: 1px solid var(--pf-line);
@@ -73,7 +96,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.env-psms:has([aria-expanded=true]) > span:first-child {
+.env-psms:has([aria-expanded='true']) > span:first-child {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -103,10 +126,10 @@
   .pf-directory .env-business-table th:nth-child(2) {
     width: 24%;
   }
-  .pf-directory .pf-table :is(th,td):not(:first-child) {
+  .pf-directory .pf-table :is(th, td):not(:first-child) {
     padding-inline: 8px;
   }
-  .pf-directory .env-kind button {
+  .pf-directory .env-scope button {
     padding-inline: 10px;
   }
 }
@@ -116,17 +139,20 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px 8px;
   }
-  .pf-directory .env-kind {
+  .pf-directory .pf-search {
+    max-width: none;
+  }
+  .pf-directory .env-scope {
     justify-self: start;
   }
   .pf-directory .pf-create-action {
     grid-area: 1 / 2;
   }
-  .pf-directory .pf-search {
+  .pf-directory .pf-toolbar:has(.env-scope) .pf-search {
     max-width: none;
     grid-area: 2 / 1;
   }
-  .pf-directory .pf-select {
+  .pf-directory .pf-toolbar:has(.env-scope) .pf-select {
     grid-area: 2 / 2;
   }
   .pf-directory .pf-select-trigger {
@@ -138,11 +164,11 @@
   }
 }
 @container directory (max-width: 410px) {
-  .pf-directory .env-kind {
+  .pf-directory .env-scope {
     grid-column: 1 / -1;
     width: 100%;
   }
-  .pf-directory .env-kind button {
+  .pf-directory .env-scope button {
     flex: 1;
   }
   .pf-directory .pf-create-action {
@@ -151,7 +177,7 @@
 }
 @media (max-width: 430px) {
   .app .pf-section-bar [role='tab'] {
-    padding-inline: 9px;
+    padding-inline: clamp(4px, 2.1vw, 9px);
     white-space: nowrap;
   }
 }
@@ -175,5 +201,20 @@
   }
   .pf-directory .pf-table {
     --status-width: 86px;
+  }
+}
+
+@container directory (max-width: 535px) {
+  .pf-directory .env-scope:has(button:nth-child(4)) {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .pf-directory .env-scope:has(button:nth-child(4)) button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .pf-directory .env-scope:has(button:nth-child(4)) ~ .pf-create-action {
+    grid-area: 3 / 1 / auto / -1;
   }
 }

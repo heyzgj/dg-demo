@@ -27,7 +27,7 @@ export function SandboxSearch({ state }: { state: DemoState }) {
   const term = query.trim().toLowerCase()
   const entries = term && open ? [
     ...assetDirectoryRows(state).map(({ item }) => ({
-      name: item.psm, kind: '默认配置', aliases: [], href: bitsEntityHref('assets', item.psm),
+      name: item.psm, kind: 'PSM 默认配置', aliases: [], href: bitsEntityHref('assets', item.psm),
     })),
     ...visibleTemplates(state).filter(t => members(t).length > 0).map(t => ({
       name: t.name, kind: '业务环境', href: bitsEntityHref('templates', t.id),

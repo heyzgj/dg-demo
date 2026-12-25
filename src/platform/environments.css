@@ -146,3 +146,27 @@
 .env-job.failed strong {
   color: var(--red);
 }
+
+.env-receipt {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.env-receipt span:first-child,
+.env-batch-summary strong {
+  color: var(--pf-text);
+}
+.env-batch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 10px 14px;
+  background: var(--pf-quiet);
+  border-radius: var(--pf-panel-radius);
+  font-size: var(--pf-body-size);
+  color: var(--pf-muted);
+}
+.env-batch-summary strong {
+  font-weight: 550;
+}

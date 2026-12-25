@@ -72,6 +72,11 @@
   justify-content: space-between;
   background: var(--pf-quiet);
 }
+.sp-context {
+  color: var(--pf-muted);
+  font-size: var(--pf-caption-size);
+  margin: 0 14px 0 auto;
+}
 .sp-head strong {
   font-weight: 550;
 }

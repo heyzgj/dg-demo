@@ -10,7 +10,8 @@ type ConfigTab = 'Data' | 'Traffic'
 type MaterialGroup = ConfigTab | 'Mock'
 type RecordedFile = { file: ConfigFile; group: MaterialGroup; creation: boolean }
 
-const isData = (path: string) => path.startsWith('payloads/data/')
+// Business environments save the same seed files under <psm>/data/ in every receipt.
+const isData = (path: string) => /^(?:payloads|[\w-]+(?:\.[\w-]+){2,})\/data\//.test(path)
 const isMock = (path: string) => /(?:^|\/)mock\//.test(path)
 const isTraffic = (path: string) => /(?:^|\/)(?:mock|traffic)\//.test(path) || /\/traffic\.json$/.test(path)
 const isInput = (file: RunFile) => file.path === 'sandbox-spec.yaml' || file.path === 'payloads/sandbox-create.json'

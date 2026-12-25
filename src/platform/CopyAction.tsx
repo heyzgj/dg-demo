@@ -11,10 +11,11 @@ type Props = {
   children?: ReactNode
   title?: string
   iconSize?: number
+  successMessage?: string
   notify?: Notify
 }
 
-export function CopyAction({ value, className, label, caption, children, title, iconSize = 14, notify }: Props) {
+export function CopyAction({ value, className, label, caption, children, title, iconSize = 14, notify, successMessage }: Props) {
   const [receipt, setReceipt] = useState<{ value: string } | null>(null)
   const [error, setError] = useState('')
   const copied = receipt?.value === value
@@ -27,7 +28,8 @@ export function CopyAction({ value, className, label, caption, children, title, 
   async function copy() {
     setError('')
     const ok = await copyValue(value, notify ?? setError, null)
-    setReceipt(ok ? { value } : null)
+    if (ok && successMessage && notify) notify(successMessage)
+    else setReceipt(ok ? { value } : null)
   }
 
   const Icon = copied ? Check : Copy

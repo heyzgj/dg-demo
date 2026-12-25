@@ -50,7 +50,7 @@ import './bitsShell.css'
 type Route = { page: 'agent' | 'bits'; section: Section; target?: string }
 type Dialog = 'scenes' | 'search' | 'help' | 'reset' | null
 const sections: Record<Section, string> = {
-  assets: '默认配置',
+  assets: 'PSM 默认配置',
   templates: '业务环境',
   instances: '实例列表',
   records: '接入与权限记录',

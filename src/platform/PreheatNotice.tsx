@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Clock3 } from 'lucide-react'
 import { bitsIntakePrefix } from '../psmIntake'
+import { tccBlocked } from '../permissions'
 import type { Batch, Note } from '../types'
 import './preheatNotice.css'
 
@@ -40,15 +41,18 @@ function forBatch(batch: Batch): Card {
   const prefix = bitsIntakePrefix + 'template:'
   const template = batch.intakeKey?.startsWith(prefix) ? batch.intakeKey.slice(prefix.length) : undefined
   const first = failed[0]
+  const allFailed = failed.length === total
   const summary = single ? batch.items[0].psm : total + ' 个 PSM · ' + (total - failed.length) + ' 个成功，' + failed.length + ' 个失败'
   return {
-    title: !first ? 'PSM 预热完成' : single ? 'PSM 预热失败' : '批量预热结束，' + failed.length + ' 个服务需要处理',
-    tone: !first ? 'success' : failed.length === total ? 'error' : 'warning',
+    title: !first ? 'PSM 分析完成' : allFailed ? 'PSM 分析失败' : 'PSM 分析部分完成',
+    tone: !first ? 'success' : allFailed ? 'error' : 'warning',
     subject: template ? '业务环境 ' + template + ' · ' + summary : summary,
-    detail: first ? (single ? '' : first.psm + ' ') + (first.reason || '预热失败，请查看详情。')
-      : '环境配置已可复用，可以在 Agent 中启动沙箱。',
-    hint: first && !single ? '只需重试失败项，已完成的服务可继续使用。' : undefined,
-    action: single ? (first ? '查看失败原因' : '查看 PSM') : '查看本批结果',
+    detail: first ? (single ? '' : first.psm + ' ') + (first.reason || '分析失败，请查看详情。')
+      : '默认配置已可用。打开配置后，复制使用指令到 Agent 即可启动沙箱。',
+    hint: !first ? undefined : single
+      ? tccBlocked(first) ? '请在详情页申请读取权限，通过后会自动重试。' : '请在详情页处理问题后重新分析。'
+      : (allFailed ? '' : '成功的服务可直接使用。') + '点击失败的 PSM 查看原因并处理。',
+    action: single ? (first ? '查看失败原因' : '查看 PSM 默认配置') : '查看本批结果',
     secondary: template ? { label: '查看业务环境', path: 'templates/' + template } : undefined,
   }
 }
@@ -60,7 +64,7 @@ export function PreheatNotice({ source, open, navigate, failed }: {
   navigate: (path: string) => void
 }) {
   const card:Card = 'path' in source ? {
-    title:source.title, subject:source.name, tone:failed?'error':'success', detail:source.detail, action:source.path.startsWith('assets/') ? '查看默认配置' : '查看业务环境',
+    title:source.title, subject:source.name, tone:failed?'error':'success', detail:source.detail, action:failed ? '查看失败原因' : source.path.startsWith('assets/') ? '查看 PSM 默认配置' : '查看业务环境',
   } : 'items' in source ? forBatch(source) : forAgent(source.progress, !!source.failurePath)
   const Icon = card.tone === 'info' ? Clock3 : card.tone === 'success' ? CircleCheck : CircleAlert
   const extra = card.secondary

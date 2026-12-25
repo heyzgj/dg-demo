@@ -27,7 +27,7 @@ export function AssetTable({
   open: (row: AssetDirectoryRow) => void
 }) {
   return (
-    <table className="pf-table env-defaults-table pf-with-stars" aria-label="默认配置">
+    <table className="pf-table env-defaults-table pf-with-stars" aria-label="PSM 默认配置">
       <thead>
         <tr>
           <th>PSM</th>
